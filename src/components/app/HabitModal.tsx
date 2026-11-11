@@ -27,7 +27,7 @@ export function HabitModal({ onClose }: { onClose: () => void }) {
 
   const save = () => {
     if (!f.name.trim()) return;
-    addHabit({ id: crypto.randomUUID(), name: f.name, icon: f.icon, purpose: f.purpose, micro: f.micro || undefined, color: f.color, period: f.period, time: f.period === "anytime" ? null : f.time, days: f.days, reminder: f.reminder, health: f.health, completions: [] });
+    addHabit({ id: crypto.randomUUID(), name: f.name, icon: f.icon, purpose: f.purpose, ...(f.micro ? { micro: f.micro } : {}), color: f.color, period: f.period, time: f.period === "anytime" ? null : f.time, days: f.days, reminder: f.reminder, health: f.health, completions: [] });
     onClose();
   };
 
@@ -45,7 +45,7 @@ export function HabitModal({ onClose }: { onClose: () => void }) {
             <h3 className="mb-3 font-bold">Ideas para empezar</h3>
             <div className="grid grid-cols-2 gap-3">
               {TEMPLATES.map((t) => (
-                <button key={t.title} onClick={() => { const h = t.habits[0]; up({ name: h.name, icon: h.icon, micro: h.micro, color: t.bg }); setStep("form"); }} className="flex aspect-square flex-col justify-between rounded-3xl p-4 text-left text-foreground transition-transform active:scale-95 dark:text-background" style={{ background: t.bg }}>
+                <button key={t.title} onClick={() => { const h = t.habits[0]!; up({ name: h.name, icon: h.icon, micro: h.micro, color: t.bg }); setStep("form"); }} className="flex aspect-square flex-col justify-between rounded-3xl p-4 text-left text-foreground transition-transform active:scale-95 dark:text-background" style={{ background: t.bg }}>
                   <span className="text-5xl">{t.emoji}</span>
                   <span className="font-display text-lg font-semibold">{t.title}</span>
                 </button>
@@ -70,7 +70,7 @@ export function HabitModal({ onClose }: { onClose: () => void }) {
             </Section>
             <Section title="Color">
               <div className="no-scrollbar mb-3 flex gap-2 overflow-x-auto">{Object.keys(PALETTES).map((p) => <button key={p} onClick={() => setPal(p)} className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${pal === p ? "bg-primary text-primary-foreground" : "bg-muted"}`}>{p}</button>)}</div>
-              <div className="flex gap-3">{PALETTES[pal].map((c) => <button key={c} onClick={() => up({ color: c })} aria-label={c} className={`h-10 w-10 rounded-full ${f.color === c ? "ring-4 ring-primary ring-offset-2 ring-offset-background" : ""}`} style={{ background: c }} />)}</div>
+              <div className="flex gap-3">{(PALETTES[pal] ?? []).map((c) => <button key={c} onClick={() => up({ color: c })} aria-label={c} className={`h-10 w-10 rounded-full ${f.color === c ? "ring-4 ring-primary ring-offset-2 ring-offset-background" : ""}`} style={{ background: c }} />)}</div>
             </Section>
             <Section title="Momento del día">
               <div className="grid grid-cols-4 gap-2">{([["morning", "Mañana"], ["afternoon", "Tarde"], ["evening", "Noche"], ["anytime", "Cuando sea"]] as const).map(([k, l]) => <button key={k} onClick={() => up({ period: k, time: k === "morning" ? "07:00" : k === "afternoon" ? "14:00" : k === "evening" ? "20:00" : f.time })} className={`rounded-2xl py-2 text-xs font-bold ${f.period === k ? "bg-primary text-primary-foreground" : "bg-muted"}`}>{l}</button>)}</div>

@@ -33,7 +33,7 @@ function Home() {
 
   return (
     <Screen title={key === today ? "Hoy" : sel.toLocaleDateString("es", { weekday: "long", day: "numeric" })} subtitle={`Hola, ${name}`} action={mood && <span className={`${mood.cls} flex h-11 w-11 items-center justify-center rounded-full text-2xl`} title={mood.label}>{mood.emoji}</span>}>
-      <div className="no-scrollbar -mx-5 mb-5 flex snap-x gap-2 overflow-x-auto px-5" ref={(el) => { if (el && !el.dataset.s) { el.scrollLeft = 14 * 58 - 120; el.dataset.s = "1"; } }}>
+      <div className="no-scrollbar -mx-5 mb-5 flex snap-x gap-2 overflow-x-auto px-5" ref={(el) => { if (el && !el.dataset["s"]) { el.scrollLeft = 14 * 58 - 120; el.dataset["s"] = "1"; } }}>
         {week.map((d) => {
           const k = dateKey(d); const active = k === key; const r = dayRatio(habits, d);
           return (

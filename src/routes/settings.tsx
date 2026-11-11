@@ -28,7 +28,7 @@ function Settings() {
   return (
     <Screen title="Ajustes">
       <div className="card-soft mb-4 flex items-center gap-4 p-5">
-        <button onClick={() => set({ avatar: AVATARS[(AVATARS.indexOf(avatar) + 1) % AVATARS.length] })} className="flex h-16 w-16 items-center justify-center rounded-full bg-warm text-4xl" aria-label="Cambiar avatar">{avatar}</button>
+        <button onClick={() => set({ avatar: AVATARS[(AVATARS.indexOf(avatar) + 1) % AVATARS.length] ?? "🦊" })} className="flex h-16 w-16 items-center justify-center rounded-full bg-warm text-4xl" aria-label="Cambiar avatar">{avatar}</button>
         <input value={name} onChange={(e) => set({ name: e.target.value })} className="min-w-0 flex-1 bg-transparent font-display text-2xl outline-none" aria-label="Nombre" />
       </div>
 
