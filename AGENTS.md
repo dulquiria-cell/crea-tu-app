@@ -34,3 +34,4 @@ use the editor.
 - Save account state with a revision comparison and refresh on focus; concurrent edits must report a conflict rather than silently replace another device’s changes.
 - Keep one auth listener in StoreProvider inside the root; identity transitions refresh navigation and caches without refetching after sign-out.
 - Centralize palette names and habit goal rules in shared modules to keep creation, editing and completion consistent.
+- Define the store context in a separate, non-component module so hot updates of store logic do not disconnect mounted providers from consumers.
