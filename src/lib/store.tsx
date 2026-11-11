@@ -131,13 +131,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       loaded.current = false; owner.current = null; saved.current = '';
       let next = makeInitial();
       try { const raw = localStorage.getItem(KEY); if (raw) next = { ...next, ...JSON.parse(raw) }; } catch {}
-      setS(next); setUser(null); setH(true); setAuthReady(true); setSyncStatus('guest');
+      setS(next); setUser(null); setH(true); setAuthReady(true); setSyncStatus('guest'); setSyncError('');
     };
     const loadUser = async (u: User | null) => {
       const ticket = ++generation;
       if (!u) { guest(); return; }
       if (owner.current === u.id && loaded.current) { setUser(u); return; }
       owner.current = u.id; loaded.current = false; setUser(u); setH(false); setAuthReady(true); setSyncStatus('loading');
+      setS({ ...makeInitial(), name: 'Mi espacio', avatar: '🌱', habits: [], moods: {}, friends: [], wagers: [] });
       const { data, error } = await supabase.from('profiles').select('*').eq('id', u.id).single();
       if (!active || ticket !== generation) return;
       if (error) { setSyncStatus('error'); setSyncError('No pudimos cargar tus datos. Vuelve a intentarlo.'); return; }
@@ -219,7 +220,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (JSON.stringify(latest.current) !== saved.current && owner.current) throw new Error('Espera a que se guarden tus cambios antes de salir.');
       await queryClient.cancelQueries(); queryClient.clear();
       const { error } = await supabase.auth.signOut(); if (error) throw error;
-      loaded.current = false; owner.current = null; setS(makeInitial());
+      loaded.current = false; owner.current = null;
       await router.navigate({ to: '/auth', replace: true });
     },
     today: today(),
