@@ -11,6 +11,8 @@ export const Route = createFileRoute("/social")({
     { name: "description", content: "Rachas de tus amigos, retos amistosos y ánimos, con total privacidad." },
     { property: "og:title", content: "Amigos · MindfulHabit" },
     { property: "og:description", content: "Rachas de tus amigos, retos amistosos y ánimos, con total privacidad." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
   ] }),
   component: Social,
 });

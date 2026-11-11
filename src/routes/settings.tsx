@@ -1,64 +1,31 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
-import { Pencil } from "lucide-react";
-import { Switch } from "@/components/ui/switch";
-import { Screen } from "@/components/app/BottomNav";
-import { MOODS, dateKey, useStore } from "@/lib/store";
-
-export const Route = createFileRoute("/settings")({
-  head: () => ({ meta: [
-    { title: "Ajustes · MindfulHabit" },
-    { name: "description", content: "Tu perfil, resumen de ánimo semanal, frase diaria y tema." },
-    { property: "og:title", content: "Ajustes · MindfulHabit" },
-    { property: "og:description", content: "Tu perfil, resumen de ánimo semanal, frase diaria y tema." },
-  ] }),
-  component: Settings,
+import { createFileRoute, Link } from '@tanstack/react-router';
+import { useState } from 'react';
+import { Pencil, Cloud, LogOut, RefreshCw, Sparkles } from 'lucide-react';
+import { toast } from 'sonner';
+import { Switch } from '@/components/ui/switch';
+import { Button } from '@/components/ui/button';
+import { Screen } from '@/components/app/BottomNav';
+import { ColorPicker } from '@/components/app/ColorPicker';
+import { MoodFace } from '@/components/app/MoodCheckin';
+import { MOODS, dateKey, useStore } from '@/lib/store';
+import { AVATARS } from '@/lib/personalization';
+import sprout from '@/assets/sprout.png';
+export const Route = createFileRoute('/settings')({
+  head: () => ({ meta: [{ title: 'Ajustes · MindfulHabit' }, { name: 'description', content: 'Tu perfil, ánimo, colores y cuenta personal.' }, { property: 'og:title', content: 'Ajustes · MindfulHabit' }, { property: 'og:description', content: 'Tu perfil, ánimo, colores y cuenta personal.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' }] }), component: Settings,
 });
-
-const ACCENTS = ["oklch(0.68 0.17 35)", "oklch(0.65 0.15 160)", "oklch(0.62 0.15 245)", "oklch(0.66 0.2 0)", "oklch(0.75 0.15 80)"];
-const AVATARS = ["🦊", "🐼", "🐨", "🦁", "🐙", "🌻"];
-const WD = ["D", "L", "M", "M", "J", "V", "S"];
-
+const WD = ['D','L','M','M','J','V','S'];
 function Settings() {
-  const { name, avatar, moods, quote, dark, accent, set } = useStore();
-  const [editQ, setEditQ] = useState(false);
-  const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return d; });
-  const lvl = (m?: string) => (m ? MOODS.findIndex((x) => x.id === m) + 1 : 0);
-
-  return (
-    <Screen title="Ajustes">
-      <div className="card-soft mb-4 flex items-center gap-4 p-5">
-        <button onClick={() => set({ avatar: AVATARS[(AVATARS.indexOf(avatar) + 1) % AVATARS.length] ?? "🦊" })} className="flex h-16 w-16 items-center justify-center rounded-full bg-warm text-4xl" aria-label="Cambiar avatar">{avatar}</button>
-        <input value={name} onChange={(e) => set({ name: e.target.value })} className="min-w-0 flex-1 bg-transparent font-display text-2xl outline-none" aria-label="Nombre" />
-      </div>
-
-      <div className="card-soft mb-4 p-5">
-        <h2 className="mb-4 font-bold">Ánimo de la semana</h2>
-        <div className="flex h-36 items-end justify-between gap-2">
-          {week.map((d) => {
-            const m = moods[dateKey(d)]; const mood = MOODS.find((x) => x.id === m);
-            return (
-              <div key={d.toISOString()} className="flex flex-1 flex-col items-center gap-1">
-                <span className="text-lg">{mood?.emoji ?? "·"}</span>
-                <div className={`w-full rounded-xl ${mood?.cls ?? "bg-muted"}`} style={{ height: `${Math.max(lvl(m), 0.4) * 16}px` }} />
-                <span className="text-[11px] font-bold text-muted-foreground">{WD[d.getDay()]}</span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="mb-4 rounded-3xl bg-warm p-5">
-        <div className="mb-2 flex items-center justify-between"><h2 className="font-bold">Frase del día</h2><button onClick={() => setEditQ(!editQ)} aria-label="Editar frase"><Pencil className="h-4 w-4" /></button></div>
-        {editQ ? <textarea autoFocus value={quote} onChange={(e) => set({ quote: e.target.value })} onBlur={() => setEditQ(false)} rows={3} className="w-full resize-none rounded-2xl bg-background/60 p-3 outline-none" /> : <p className="font-display text-xl">“{quote}”</p>}
-      </div>
-
-      <div className="card-soft divide-y">
-        <label className="flex items-center justify-between p-4 font-semibold">🌙 Modo oscuro<Switch checked={dark} onCheckedChange={(v) => set({ dark: v })} /></label>
-        <div className="flex items-center justify-between p-4 font-semibold">🎨 Color de acento
-          <div className="flex gap-2">{ACCENTS.map((c) => <button key={c} aria-label="Color" onClick={() => set({ accent: c })} className={`h-7 w-7 rounded-full ${accent === c ? "ring-2 ring-foreground ring-offset-2 ring-offset-background" : ""}`} style={{ background: c }} />)}</div>
-        </div>
-      </div>
-    </Screen>
-  );
+  const { name,avatar,moods,quote,dark,accent,background,celebrations,set,user,signOut,syncStatus,syncError,retrySync,setMood } = useStore();
+  const [editQ,setEditQ] = useState(false); const [avatars,setAvatars] = useState(false); const [moodOpen,setMoodOpen] = useState(false);
+  const week = Array.from({ length:7 },(_,i) => { const d=new Date(); d.setDate(d.getDate()-6+i); return d; });
+  return <Screen title="Mi espacio" subtitle="Hecho a tu manera">
+    <div className="mb-6 flex items-center gap-4"><Button variant="ghost" aria-label="Cambiar avatar" className="h-20 w-20 rounded-full bg-warm p-0 text-5xl" onClick={() => setAvatars(!avatars)}>{avatar}</Button><div className="min-w-0 flex-1"><input aria-label="Nombre" value={name} onChange={e => set({ name:e.target.value })} className="w-full bg-transparent font-display text-2xl outline-none" /><p className="mt-1 text-xs text-muted-foreground">Un día a la vez 🌱</p></div><Pencil className="h-4 w-4 text-muted-foreground" /></div>
+    {avatars && <div className="mb-6 grid grid-cols-8 gap-1">{AVATARS.map(a => <Button key={a} variant={a === avatar ? 'secondary' : 'ghost'} className="h-10 w-full p-0 text-2xl" aria-label={`Avatar ${a}`} onClick={() => set({ avatar:a })}>{a}</Button>)}</div>}
+    <section className="mb-6 border-y py-5"><div className="mb-3 flex items-center gap-2"><Cloud className="h-5 w-5 text-primary" /><h2 className="text-lg">Mi cuenta</h2></div>{user ? <><p className="break-all text-sm font-semibold">{user.email}</p><p role="status" className="mt-2 text-sm text-muted-foreground">{syncStatus === 'saved' ? '☁️ Todo guardado' : syncStatus === 'saving' ? 'Guardando tus cambios…' : syncStatus === 'loading' ? 'Recuperando tu espacio…' : 'No se pudo sincronizar'}</p>{syncError && <><p role="alert" className="mt-2 text-xs text-destructive">{syncError}</p><Button variant="outline" className="mt-2" onClick={retrySync}><RefreshCw />Reintentar</Button></>}<Button className="mt-4" variant="outline" onClick={async () => { try { await signOut(); } catch(e) { toast.error(e instanceof Error ? e.message : 'No se pudo cerrar sesión.'); } }}><LogOut />Cerrar sesión</Button></> : <><p className="mb-3 text-sm text-muted-foreground">Sin cuenta · avances solo en este dispositivo</p><Button asChild className="rounded-full"><Link to="/auth"><Cloud />Entrar o crear cuenta</Link></Button></>}</section>
+    <section className="mb-6"><div className="mb-4 flex justify-between"><h2 className="text-lg">Mi semana emocional</h2><Button variant="ghost" size="icon" aria-label="Cambiar ánimo de hoy" onClick={() => setMoodOpen(!moodOpen)}><Pencil /></Button></div><div className="flex justify-between gap-2">{week.map(d => { const mood=MOODS.find(m => m.id === moods[dateKey(d)]); return <div key={dateKey(d)} className="flex min-w-0 flex-1 flex-col items-center gap-2"><div className="mini-mood">{mood ? <MoodFace id={mood.id} cls={mood.cls} /> : <span className="flex h-9 w-9 items-center justify-center rounded-full bg-muted">·</span>}</div><span className="text-xs font-bold text-muted-foreground">{WD[d.getDay()]}</span></div>; })}</div>{moodOpen && <div className="mt-4 flex flex-wrap gap-2">{MOODS.map(m => <Button key={m.id} variant="secondary" size="sm" onClick={() => { setMood(m.id); setMoodOpen(false); }}>{m.emoji} {m.label}</Button>)}</div>}</section>
+    <section className="quote-band relative mb-6 flex items-center gap-2 rounded-3xl bg-warm p-5"><div className="min-w-0 flex-1"><div className="mb-2 flex items-center justify-between"><h2 className="text-sm font-bold">Mi frase del día</h2><Button variant="ghost" size="icon" aria-label="Editar frase" onClick={() => setEditQ(!editQ)}><Pencil /></Button></div>{editQ ? <textarea aria-label="Frase personal" value={quote} onChange={e => set({ quote:e.target.value })} rows={3} className="w-full rounded-xl bg-background p-2" /> : <p className="break-words font-display text-lg">“{quote}”</p>}</div><img src={sprout} alt="" width={88} height={88} loading="lazy" className="h-22 w-22 shrink-0 object-contain" /></section>
+    <section className="mb-6"><h2 className="mb-4 text-xl">Mis colores</h2><ColorPicker value={accent} onChange={accent => set({ accent })} /></section>
+    <section className="mb-5 border-t pt-5"><h2 className="mb-3 text-lg">Ambiente</h2><div className="grid grid-cols-3 gap-3">{([['garden','Jardín'],['cloud','Nube'],['peach','Durazno'],['rose','Rosas'],['sky','Cielo'],['paper','Papel']] as const).map(([scene,label]) => <Button key={scene} variant="ghost" aria-pressed={background === scene} onClick={() => set({ background:scene })} className={`scene-tile scene-${scene} h-16 rounded-2xl ${background === scene ? 'ring-2 ring-primary' : ''}`}>{label}</Button>)}</div></section>
+    <div className="divide-y border-y"><label className="flex items-center justify-between py-4 font-semibold">🌙 Modo oscuro<Switch checked={dark} onCheckedChange={dark => set({ dark })} /></label><label className="flex items-center justify-between py-4 font-semibold"><span className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-primary" />Celebrar mis avances</span><Switch checked={celebrations} onCheckedChange={celebrations => set({ celebrations })} /></label></div>
+  </Screen>;
 }

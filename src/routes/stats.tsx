@@ -10,6 +10,8 @@ export const Route = createFileRoute("/stats")({
     { name: "description", content: "Calendario mensual, rachas y logros de tus hábitos." },
     { property: "og:title", content: "Estadísticas · MindfulHabit" },
     { property: "og:description", content: "Calendario mensual, rachas y logros de tus hábitos." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
   ] }),
   component: Stats,
 });

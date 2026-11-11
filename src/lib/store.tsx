@@ -1,4 +1,10 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+
+import { supabase } from '@/integrations/supabase/client';
+import type { User } from '@supabase/supabase-js';
+import { useRouter } from '@tanstack/react-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { advanceProgress } from './habit-rules';
 
 export type Mood = "awful" | "bad" | "neutral" | "good" | "excellent";
 export const MOODS: { id: Mood; label: string; emoji: string; cls: string }[] = [
@@ -22,13 +28,17 @@ export type Habit = {
   health: boolean;
   micro?: string;
   useMicro?: string[]; // dates where micro version is used
+  goal?: number;
+  unit?: string;
+  kind?: 'build' | 'quit';
+  progress?: Record<string, number>;
   completions: string[]; // ISO dates
 };
 
 export type Friend = { id: string; name: string; avatar: string; streak: number; status: "friend" | "pending" };
 export type Wager = { id: string; friend: string; goal: number; prize: string };
 
-type State = {
+export type State = {
   name: string;
   avatar: string;
   moods: Record<string, Mood>;
@@ -38,6 +48,9 @@ type State = {
   quote: string;
   dark: boolean;
   accent: string;
+  background: string;
+  celebrations: boolean;
+  view: "list" | "week";
 };
 
 export const dateKey = (d: Date) => {
@@ -49,7 +62,7 @@ const daysAgo = (n: number) => dateKey(new Date(Date.now() - n * 86400000));
 const seedDone = (pct: number) => Array.from({ length: 40 }, (_, i) => i + 1).filter((i) => (i * 7919) % 100 < pct).map(daysAgo);
 
 const ALL = [0, 1, 2, 3, 4, 5, 6];
-const initial: State = {
+export const makeInitial = (): State => ({
   name: "David",
   avatar: "🦊",
   moods: { [daysAgo(1)]: "good", [daysAgo(2)]: "neutral", [daysAgo(3)]: "excellent", [daysAgo(4)]: "bad", [daysAgo(5)]: "good", [daysAgo(6)]: "neutral" },
@@ -68,11 +81,22 @@ const initial: State = {
   wagers: [{ id: "w1", friend: "Mateo", goal: 10, prize: "Una Coca-Cola" }],
   quote: "Pequeños pasos cada día construyen grandes cambios.",
   dark: false,
-  accent: "oklch(0.68 0.17 35)",
-};
+  accent: "coral",
+  background: "garden",
+  celebrations: true,
+  view: "list",
+});
 
 type Ctx = State & {
   hydrated: boolean;
+  user: User | null;
+  authReady: boolean;
+  syncStatus: 'guest' | 'loading' | 'saving' | 'saved' | 'error';
+  syncError: string;
+  retrySync: () => void;
+  signOut: () => Promise<void>;
+  updateHabit: (h: Habit) => void;
+  deleteHabit: (id: string) => void;
   set: (p: Partial<State>) => void;
   setMood: (m: Mood) => void;
   toggle: (id: string, date: string) => void;
@@ -84,32 +108,134 @@ const StoreCtx = createContext<Ctx | null>(null);
 const KEY = "mindfulhabit-v1";
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [s, setS] = useState<State>(initial);
+  const [s, setS] = useState<State>(makeInitial);
   const [hydrated, setH] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<Ctx['syncStatus']>('guest');
+  const [syncError, setSyncError] = useState('');
+  const owner = useRef<string | null>(null);
+  const revision = useRef(0);
+  const saved = useRef('');
+  const latest = useRef(s);
+  const busy = useRef(false);
+  const loaded = useRef(false);
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  latest.current = s;
+
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(KEY);
-      if (raw) setS({ ...initial, ...JSON.parse(raw) });
-    } catch {}
-    setH(true);
-  }, []);
+    let active = true;
+    let generation = 0;
+    const guest = () => {
+      loaded.current = false; owner.current = null; saved.current = '';
+      let next = makeInitial();
+      try { const raw = localStorage.getItem(KEY); if (raw) next = { ...next, ...JSON.parse(raw) }; } catch {}
+      setS(next); setUser(null); setH(true); setAuthReady(true); setSyncStatus('guest'); setSyncError('');
+    };
+    const loadUser = async (u: User | null) => {
+      const ticket = ++generation;
+      if (!u) { guest(); return; }
+      if (owner.current === u.id && loaded.current) { setUser(u); return; }
+      owner.current = u.id; loaded.current = false; setUser(u); setH(false); setAuthReady(true); setSyncStatus('loading');
+      setS({ ...makeInitial(), name: 'Mi espacio', avatar: '🌱', habits: [], moods: {}, friends: [], wagers: [] });
+      const { data, error } = await supabase.from('profiles').select('*').eq('id', u.id).single();
+      if (!active || ticket !== generation) return;
+      if (error) { setSyncStatus('error'); setSyncError('No pudimos cargar tus datos. Vuelve a intentarlo.'); return; }
+      const empty = { ...makeInitial(), name: data.display_name || 'Mi espacio', avatar: data.avatar, habits: [], moods: {}, friends: [], wagers: [] };
+      const next = data.app_state ? { ...empty, ...(data.app_state as unknown as State) } : empty;
+      revision.current = data.revision; saved.current = JSON.stringify(next); latest.current = next;
+      setS(next); loaded.current = true; setH(true); setSyncError(''); setSyncStatus('saved');
+    };
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event !== 'INITIAL_SESSION' && event !== 'SIGNED_IN' && event !== 'SIGNED_OUT' && event !== 'USER_UPDATED') return;
+      void loadUser(session?.user ?? null);
+      if (event !== 'INITIAL_SESSION') {
+        void router.invalidate();
+        if (event !== 'SIGNED_OUT') void queryClient.invalidateQueries();
+      }
+    });
+    void supabase.auth.getUser().then(({ data }) => { if (active) void loadUser(data.user); });
+    return () => { active = false; generation++; listener.subscription.unsubscribe(); };
+  }, [router, queryClient]);
+
+  const save = async () => {
+    const id = owner.current;
+    if (!id || !loaded.current || busy.current) return;
+    const snapshot = latest.current;
+    const serialized = JSON.stringify(snapshot);
+    if (serialized === saved.current) return;
+    busy.current = true; setSyncStatus('saving');
+    const { data, error } = await supabase.from('profiles').update({
+      app_state: JSON.parse(serialized), display_name: snapshot.name, avatar: snapshot.avatar,
+    }).eq('id', id).eq('revision', revision.current).select('revision').maybeSingle();
+    busy.current = false;
+    if (owner.current !== id) return;
+    if (error || !data) {
+      setSyncStatus('error');
+      setSyncError(error ? 'No se guardaron los últimos cambios. Revisa tu conexión y vuelve a intentar.' : 'Otro dispositivo hizo cambios. Recarga para recuperar la versión guardada antes de seguir.');
+      return;
+    }
+    revision.current = data.revision; saved.current = serialized; setSyncError(''); setSyncStatus('saved');
+    if (JSON.stringify(latest.current) !== serialized) void save();
+  };
+
   useEffect(() => {
-    if (hydrated) localStorage.setItem(KEY, JSON.stringify(s));
-    document.documentElement.classList.toggle("dark", s.dark);
-    document.documentElement.style.setProperty("--primary", s.accent);
-    document.documentElement.style.setProperty("--ring", s.accent);
-  }, [s, hydrated]);
+    if (!hydrated) return;
+    if (!user) localStorage.setItem(KEY, JSON.stringify(s));
+    document.documentElement.classList.toggle('dark', s.dark);
+    document.documentElement.dataset['scene'] = s.background;
+    const accent = s.accent.startsWith('oklch') || s.accent.startsWith('#') ? s.accent : `var(--swatch-${s.accent})`;
+    document.documentElement.style.setProperty('--primary', accent);
+    document.documentElement.style.setProperty('--ring', accent);
+    if (!user || syncStatus === 'error') return;
+    const timer = setTimeout(() => { void save(); }, 450);
+    return () => clearTimeout(timer);
+  }, [s, hydrated, user]);
+
+  useEffect(() => {
+    if (!user) return;
+    const pull = async () => {
+      if (!loaded.current || busy.current || JSON.stringify(latest.current) !== saved.current) return;
+      const id = owner.current;
+      if (!id) return;
+      const { data } = await supabase.from('profiles').select('*').eq('id', id).single();
+      if (owner.current !== id || !data || data.revision === revision.current || JSON.stringify(latest.current) !== saved.current) return;
+      if (data.app_state) {
+        const next = { ...makeInitial(), ...(data.app_state as unknown as State) };
+        revision.current = data.revision; saved.current = JSON.stringify(next); latest.current = next; setS(next);
+      }
+    };
+    const timer = setInterval(() => { void pull(); }, 12000);
+    window.addEventListener('focus', pull);
+    return () => { clearInterval(timer); window.removeEventListener('focus', pull); };
+  }, [user]);
 
   const upHabit = (id: string, fn: (h: Habit) => Habit) => setS((p) => ({ ...p, habits: p.habits.map((h) => (h.id === id ? fn(h) : h)) }));
   const value: Ctx = {
-    ...s,
-    hydrated,
+    ...s, hydrated, user, authReady, syncStatus, syncError,
+    retrySync: () => { if (!loaded.current) { window.location.reload(); return; } void save(); },
+    signOut: async () => {
+      await save();
+      if (JSON.stringify(latest.current) !== saved.current && owner.current) throw new Error('Espera a que se guarden tus cambios antes de salir.');
+      await queryClient.cancelQueries(); queryClient.clear();
+      const { error } = await supabase.auth.signOut(); if (error) throw error;
+      loaded.current = false; owner.current = null;
+      await router.navigate({ to: '/auth', replace: true });
+    },
     today: today(),
     set: (p) => setS((o) => ({ ...o, ...p })),
     setMood: (m) => setS((o) => ({ ...o, moods: { ...o.moods, [today()]: m } })),
-    toggle: (id, d) => upHabit(id, (h) => ({ ...h, completions: h.completions.includes(d) ? h.completions.filter((x) => x !== d) : [...h.completions, d] })),
+    toggle: (id, d) => upHabit(id, (h) => {
+      const goal = h.goal ?? 1;
+      const current = h.completions.includes(d) ? goal : (h.progress?.[d] ?? 0);
+      const progress = advanceProgress(current, goal);
+      return { ...h, progress: { ...h.progress, [d]: progress }, completions: progress >= goal ? [...h.completions.filter(x => x !== d), d] : h.completions.filter(x => x !== d) };
+    }),
     toggleMicro: (id, d) => upHabit(id, (h) => { const u = h.useMicro ?? []; return { ...h, useMicro: u.includes(d) ? u.filter((x) => x !== d) : [...u, d] }; }),
     addHabit: (h) => setS((o) => ({ ...o, habits: [...o.habits, h] })),
+    updateHabit: (h) => upHabit(h.id, () => h),
+    deleteHabit: (id) => setS(o => ({ ...o, habits: o.habits.filter(h => h.id !== id) })),
   };
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
 }

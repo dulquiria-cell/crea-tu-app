@@ -1,22 +1,15 @@
-import { MOODS, useStore } from "@/lib/store";
-
+import { useState } from 'react';
+import { useLocation } from '@tanstack/react-router';
+import { X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { MOODS, useStore } from '@/lib/store';
+export function MoodFace({ id, cls }: { id: string; cls: string }) {
+  return <span className={`mood-face ${cls}`}><span className="mood-eyes">{id === 'awful' ? '× ×' : id === 'bad' ? '⌣ ⌣' : '• •'}</span><span className={`mood-mouth ${id === 'awful' || id === 'bad' ? 'sad' : id === 'neutral' ? 'neutral' : ''}`} /></span>;
+}
 export function MoodCheckin() {
   const { hydrated, moods, today, setMood, name } = useStore();
-  if (!hydrated || moods[today]) return null;
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/70 p-6 backdrop-blur-xl animate-in fade-in">
-      <div className="card-soft w-full max-w-sm p-7 text-center animate-in zoom-in-95">
-        <p className="text-sm font-semibold text-muted-foreground">Hola, {name} 👋</p>
-        <h2 className="mt-1 text-2xl font-semibold">¿Cómo te sientes ahora?</h2>
-        <div className="mt-7 flex justify-between gap-2">
-          {MOODS.map((m) => (
-            <button key={m.id} onClick={() => setMood(m.id)} className="group flex flex-col items-center gap-2">
-              <span className={`${m.cls} flex h-12 w-12 items-center justify-center rounded-full text-2xl shadow-lg transition-transform group-hover:scale-110 group-active:scale-95`}>{m.emoji}</span>
-              <span className="text-[11px] font-bold text-muted-foreground">{m.label}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
+  const [dismissed,setDismissed] = useState(false);
+  const path = useLocation({ select: l => l.pathname });
+  if (!hydrated || moods[today] || dismissed || path === '/auth' || path === '/reset-password') return null;
+  return <div role="dialog" aria-modal="true" aria-label="Registro de ánimo" className="fixed inset-0 z-50 flex items-center justify-center bg-background/90 p-4 backdrop-blur-xl"><div className="relative w-full max-w-sm text-center"><p className="text-sm font-bold text-muted-foreground">Hola, {name} 👋</p><div className="mood-orbit"><h2 className="mood-question text-2xl">¿Cómo te sientes<br />ahora?</h2>{MOODS.map(m => <Button key={m.id} aria-label={m.label} variant="ghost" className={`mood-option mood-position-${m.id} h-auto flex-col gap-2 p-0`} onClick={() => setMood(m.id)}><MoodFace id={m.id} cls={m.cls} /><span className="text-sm font-semibold">{m.label}</span></Button>)}</div><p className="mb-5 text-sm text-muted-foreground">Todos tus días tienen un lugar aquí.</p><Button variant="outline" size="icon" className="rounded-full" aria-label="Ahora no" onClick={() => setDismissed(true)}><X /></Button></div></div>;
 }

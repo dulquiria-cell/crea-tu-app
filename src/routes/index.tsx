@@ -1,9 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, List, Grid2X2, Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { Screen } from "@/components/app/BottomNav";
 import { HabitRow } from "@/components/app/HabitRow";
 import { HabitModal } from "@/components/app/HabitModal";
+import { Button } from '@/components/ui/button';
+import { Link } from '@tanstack/react-router';
+import { colorValue } from '@/lib/personalization';
+import { MoodFace } from '@/components/app/MoodCheckin';
+import sprout from '@/assets/sprout.png';
+import type { CSSProperties } from 'react';
 import { MOODS, dateKey, dayRatio, habitsFor, useStore } from "@/lib/store";
 
 export const Route = createFileRoute("/")({
@@ -13,6 +19,8 @@ export const Route = createFileRoute("/")({
       { name: "description", content: "Tus hábitos del día, adaptados a cómo te sientes." },
       { property: "og:title", content: "Hoy · MindfulHabit" },
       { property: "og:description", content: "Tus hábitos del día, adaptados a cómo te sientes." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: Home,
@@ -21,10 +29,11 @@ export const Route = createFileRoute("/")({
 const WD = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 
 function Home() {
-  const { habits, moods, today, name } = useStore();
+  const { habits, moods, today, name, user, avatar, view, set, toggle, hydrated, syncStatus, syncError, retrySync } = useStore();
   const [sel, setSel] = useState(() => new Date());
   const [open, setOpen] = useState(false);
   const week = useMemo(() => Array.from({ length: 21 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i - 14); return d; }), []);
+  const tableWeek = Array.from({ length: 7 }, (_,i) => { const d=new Date(sel); d.setDate(d.getDate()-((d.getDay()+6)%7)+i); return d; });
   const key = dateKey(sel);
   const mood = MOODS.find((m) => m.id === moods[today]);
   const heavy = key === today && (moods[today] === "awful" || moods[today] === "bad");
@@ -32,16 +41,19 @@ function Home() {
   const done = list.filter((h) => h.completions.includes(key)).length;
 
   return (
-    <Screen title={key === today ? "Hoy" : sel.toLocaleDateString("es", { weekday: "long", day: "numeric" })} subtitle={`Hola, ${name}`} action={mood && <span className={`${mood.cls} flex h-11 w-11 items-center justify-center rounded-full text-2xl`} title={mood.label}>{mood.emoji}</span>}>
+    <Screen title={key === today ? "Hoy" : sel.toLocaleDateString("es", { weekday: "long", day: "numeric" })} subtitle={`Hola, ${name}`} action={<Button asChild variant="ghost" className="h-11 rounded-full bg-card"><Link to={user ? '/settings' : '/auth'} aria-label={user ? 'Mi cuenta' : 'Iniciar sesión'}>{user ? avatar : 'Entrar'}</Link></Button>}>
+      {syncStatus === 'loading' && <p role="status" className="mb-4 text-sm">Recuperando tu espacio…</p>}
+      {syncError && <div className="mb-4"><p role="alert" className="text-sm text-destructive">{syncError}</p><Button variant="outline" onClick={retrySync}>Reintentar</Button></div>}
+      <div className="mb-5 flex items-center justify-between gap-4"><div><h2 className="text-xl">Cada paso cuenta</h2><p className="mt-1 text-sm text-muted-foreground">{done === list.length && list.length ? '¡Lo hiciste! Celebra tu día.' : 'A tu ritmo, sin prisa.'}</p>{mood && <span className="mt-2 inline-flex items-center gap-2 text-xs font-bold"><span className="mini-mood"><MoodFace id={mood.id} cls={mood.cls} /></span>{mood.label}</span>}</div><img src={sprout} alt="Una plantita sonriente" width={110} height={110} className="h-28 w-28 shrink-0 object-contain" /></div>
       <div className="no-scrollbar -mx-5 mb-5 flex snap-x gap-2 overflow-x-auto px-5" ref={(el) => { if (el && !el.dataset["s"]) { el.scrollLeft = 14 * 58 - 120; el.dataset["s"] = "1"; } }}>
         {week.map((d) => {
           const k = dateKey(d); const active = k === key; const r = dayRatio(habits, d);
           return (
-            <button key={k} onClick={() => setSel(d)} className={`flex w-[50px] shrink-0 snap-center flex-col items-center gap-1 rounded-2xl py-2.5 transition-all ${active ? "bg-primary text-primary-foreground shadow-fab" : "card-soft"}`}>
+            <Button variant="ghost" key={k} onClick={() => setSel(d)} className={`flex w-[50px] shrink-0 snap-center flex-col items-center gap-1 h-auto rounded-2xl px-0 py-2.5 transition-all ${active ? "bg-primary text-primary-foreground shadow-fab" : "card-soft"}`}>
               <span className="text-[11px] font-bold opacity-80">{WD[d.getDay()]}</span>
               <span className="font-display text-lg">{d.getDate()}</span>
               <span className={`h-1.5 w-1.5 rounded-full ${r >= 1 ? "bg-mood-good" : r > 0 ? "bg-mood-excellent" : "bg-transparent"} ${k === today && !active ? "ring-2 ring-primary" : ""}`} />
-            </button>
+            </Button>
           );
         })}
       </div>
@@ -54,16 +66,17 @@ function Home() {
       )}
 
       <div className="mb-3 flex items-center justify-between">
+        <div className="flex gap-1"><Button size="icon" variant={view === 'list' ? 'secondary' : 'ghost'} aria-label="Vista lista" onClick={() => set({ view: 'list' })}><List /></Button><Button size="icon" variant={view === 'week' ? 'secondary' : 'ghost'} aria-label="Vista semanal" onClick={() => set({ view: 'week' })}><Grid2X2 /></Button></div>
         <h2 className="font-bold">Tus hábitos</h2>
         <span className="text-sm font-bold text-muted-foreground">{done}/{list.length}</span>
       </div>
-      <div className="space-y-3">
+      {view === 'week' ? <section><div className="mb-3 flex items-center justify-between"><Button variant="ghost" size="icon" aria-label="Semana anterior" onClick={() => { const d=new Date(sel); d.setDate(d.getDate()-7); setSel(d); }}><ChevronLeft /></Button><span className="text-sm font-bold">{tableWeek[0]?.toLocaleDateString('es', { day:'numeric', month:'short' })} – {tableWeek[6]?.toLocaleDateString('es', { day:'numeric', month:'short' })}</span><Button variant="ghost" size="icon" aria-label="Semana siguiente" onClick={() => { const d=new Date(sel); d.setDate(d.getDate()+7); setSel(d); }}><ChevronRight /></Button></div><div className="no-scrollbar overflow-x-auto pb-4"><div className="week-table"><span className="text-xs font-bold text-muted-foreground">Hábito</span>{tableWeek.map(d => <span key={dateKey(d)} className="text-center text-[10px] font-bold">{WD[d.getDay()]}<br />{d.getDate()}</span>)}{habits.map(h => <div key={h.id} className="contents"><span className="break-words pr-2 text-xs font-semibold">{h.icon} {h.name}</span>{tableWeek.map(d => { const key=dateKey(d), done=h.completions.includes(key); return <Button key={key} variant="ghost" disabled={!h.days.includes(d.getDay())} aria-label={`${done ? 'Desmarcar' : 'Completar'} ${h.name} ${key}`} className={`week-cell ${done ? 'completed' : ''}`} style={{ '--chosen-color':colorValue(h.color) } as CSSProperties} onClick={() => toggle(h.id,key)}>{done ? <Check /> : h.days.includes(d.getDay()) ? '' : '·'}</Button>; })}</div>)}</div></div></section> : <div className="space-y-3">
         {list.length ? list.map((h) => <HabitRow key={h.id} h={h} date={key} heavyMode={heavy} />) : <p className="card-soft p-8 text-center text-muted-foreground">Nada programado este día 🌙</p>}
-      </div>
+      </div>}
 
-      <button onClick={() => setOpen(true)} aria-label="Añadir hábito" className="fixed bottom-28 right-[max(1.25rem,calc(50%-13rem))] z-30 flex h-16 w-16 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-fab transition-transform active:scale-90">
+      <Button disabled={!hydrated} onClick={() => setOpen(true)} aria-label="Añadir hábito" className="fixed bottom-28 right-[max(1.25rem,calc(50%-13rem))] z-30 flex h-16 w-16 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-fab transition-transform active:scale-90">
         <Plus className="h-8 w-8" strokeWidth={2.5} />
-      </button>
+      </Button>
       {open && <HabitModal onClose={() => setOpen(false)} />}
     </Screen>
   );
