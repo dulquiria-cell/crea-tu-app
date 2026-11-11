@@ -1,10 +1,11 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { supabase } from '@/integrations/supabase/client';
 import type { User } from '@supabase/supabase-js';
 import { useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { advanceProgress } from './habit-rules';
+import { StoreContext } from './store-context';
 
 export type Mood = "awful" | "bad" | "neutral" | "good" | "excellent";
 export const MOODS: { id: Mood; label: string; emoji: string; cls: string }[] = [
@@ -87,7 +88,7 @@ export const makeInitial = (): State => ({
   view: "list",
 });
 
-type Ctx = State & {
+export type StoreContextValue = State & {
   hydrated: boolean;
   user: User | null;
   authReady: boolean;
@@ -104,7 +105,6 @@ type Ctx = State & {
   toggleMicro: (id: string, date: string) => void;
   today: string;
 };
-const StoreCtx = createContext<Ctx | null>(null);
 const KEY = "mindfulhabit-v1";
 
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -112,7 +112,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [hydrated, setH] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [syncStatus, setSyncStatus] = useState<Ctx['syncStatus']>('guest');
+  const [syncStatus, setSyncStatus] = useState<StoreContextValue['syncStatus']>('guest');
   const [syncError, setSyncError] = useState('');
   const owner = useRef<string | null>(null);
   const revision = useRef(0);
@@ -212,7 +212,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [user]);
 
   const upHabit = (id: string, fn: (h: Habit) => Habit) => setS((p) => ({ ...p, habits: p.habits.map((h) => (h.id === id ? fn(h) : h)) }));
-  const value: Ctx = {
+  const value: StoreContextValue = {
     ...s, hydrated, user, authReady, syncStatus, syncError,
     retrySync: () => { if (!loaded.current) { window.location.reload(); return; } void save(); },
     signOut: async () => {
@@ -237,10 +237,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     updateHabit: (h) => upHabit(h.id, () => h),
     deleteHabit: (id) => setS(o => ({ ...o, habits: o.habits.filter(h => h.id !== id) })),
   };
-  return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
+  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
 export const useStore = () => {
-  const c = useContext(StoreCtx);
+  const c = useContext(StoreContext);
   if (!c) throw new Error("no store");
   return c;
 };
