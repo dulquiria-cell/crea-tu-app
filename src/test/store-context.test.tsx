@@ -6,6 +6,7 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: {} }));
 
 afterEach(() => {
   cleanup();
+  vi.doUnmock('react');
   vi.doUnmock('@/lib/store-context');
   vi.resetModules();
 });
