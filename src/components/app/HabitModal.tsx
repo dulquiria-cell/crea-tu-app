@@ -1,98 +1,52 @@
-import { useState } from "react";
-import { X, ChevronLeft } from "lucide-react";
-import { Switch } from "@/components/ui/switch";
-import { useStore, type Habit } from "@/lib/store";
+import { useState, type ReactNode } from 'react';
+import { X, ChevronLeft, Plus, Search, Trash2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
+import { ColorPicker } from './ColorPicker';
+import { useStore, type Habit } from '@/lib/store';
+import { CATEGORIES, ICONS, colorValue } from '@/lib/personalization';
+import { validHabit } from '@/lib/habit-rules';
+import sprout from '@/assets/sprout.png';
 
-const PALETTES: Record<string, string[]> = {
-  "Nostalgia Vintage": ["#d4a373", "#ccd5ae", "#e9edc9", "#faedcd", "#b5838d"],
-  Dopamina: ["#ff5d8f", "#ffd23f", "#3bceac", "#5e60ce", "#ff8c42"],
-  Macaron: ["#ffc8dd", "#bde0fe", "#cdb4db", "#fdffb6", "#caffbf"],
-  "Smoothie & Jugo": ["#ffb4a2", "#f6bd60", "#84dcc6", "#f28482", "#a3c4f3"],
-};
-const ICONS = ["💧", "🧘", "📚", "🏃", "🥗", "😴", "✍️", "🌿", "🎨", "🧹", "💊", "🙏", "🎧", "☀️", "🚶", "💪"];
-const TEMPLATES = [
-  { title: "Saludable", emoji: "🥑", bg: "#caffbf", habits: [{ name: "Comer una fruta", icon: "🍎", micro: "Un bocado de fruta" }, { name: "Caminar 20 min", icon: "🚶", micro: "Caminar 2 min" }] },
-  { title: "Positivo", emoji: "🌈", bg: "#ffc8dd", habits: [{ name: "Escribir 3 gratitudes", icon: "🙏", micro: "Una gratitud" }] },
-  { title: "Mini hábitos", emoji: "🌱", bg: "#fdffb6", habits: [{ name: "Una flexión", icon: "💪", micro: "Una flexión" }] },
-  { title: "Mindfulness", emoji: "🧘", bg: "#bde0fe", habits: [{ name: "Respirar 5 min", icon: "🌿", micro: "3 respiraciones" }] },
-];
-const DAYS = ["D", "L", "M", "M", "J", "V", "S"];
-
-export function HabitModal({ onClose }: { onClose: () => void }) {
-  const { addHabit } = useStore();
-  const [step, setStep] = useState<"pick" | "form">("pick");
-  const [f, setF] = useState({ name: "", icon: "💧", purpose: "", micro: "", color: "#bde0fe", period: "morning" as Habit["period"], time: "07:00", days: [0, 1, 2, 3, 4, 5, 6], reminder: true, health: false });
-  const [pal, setPal] = useState("Macaron");
-  const up = (p: Partial<typeof f>) => setF((o) => ({ ...o, ...p }));
-
+const DAYS = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+const IDEAS = [{ title: 'Saludable', icon: '🥑', color: 'pistachio', category: 'Salud' }, { title: 'Mini hábitos', icon: '🌱', color: 'lemon', category: 'Populares' }, { title: 'Positivo', icon: '🌈', color: 'blush', category: 'Estilo de vida' }, { title: 'Mente tranquila', icon: '🧘', color: 'ice', category: 'Tiempo' }] as const;
+export function HabitModal({ onClose, habit }: { onClose: () => void; habit?: Habit }) {
+  const { addHabit, updateHabit, deleteHabit } = useStore();
+  const [step, setStep] = useState<'pick' | 'form'>(habit ? 'form' : 'pick');
+  const [category, setCategory] = useState<keyof typeof CATEGORIES>('Populares');
+  const [search, setSearch] = useState('');
+  const [f, setF] = useState({ name: habit?.name ?? '', icon: habit?.icon ?? '💧', purpose: habit?.purpose ?? '', micro: habit?.micro ?? '', color: habit?.color ?? 'ice', period: habit?.period ?? 'morning', time: habit?.time ?? '07:00', days: habit?.days ?? [0,1,2,3,4,5,6], reminder: habit?.reminder ?? false, health: habit?.health ?? false, goal: habit?.goal ?? 1, unit: habit?.unit ?? 'veces', kind: habit?.kind ?? 'build' });
+  const up = (p: Partial<typeof f>) => setF(o => ({ ...o, ...p }));
+  const templates = (search ? Object.values(CATEGORIES).flat() : CATEGORIES[category]).filter(h => h[0].toLowerCase().includes(search.toLowerCase()));
   const save = () => {
-    if (!f.name.trim()) return;
-    addHabit({ id: crypto.randomUUID(), name: f.name, icon: f.icon, purpose: f.purpose, ...(f.micro ? { micro: f.micro } : {}), color: f.color, period: f.period, time: f.period === "anytime" ? null : f.time, days: f.days, reminder: f.reminder, health: f.health, completions: [] });
-    onClose();
+    if (!validHabit(f.name, f.days, f.goal)) return;
+    const h: Habit = { ...habit, ...f, id: habit?.id ?? crypto.randomUUID(), name: f.name.trim(), time: f.period === 'anytime' ? null : f.time, completions: habit?.completions ?? [] };
+    if (habit) updateHabit(h); else addHabit(h); onClose();
   };
-
-  return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-background animate-in slide-in-from-bottom duration-300">
-      <div className="mx-auto max-w-md px-5 pb-16 pt-6">
-        <div className="mb-5 flex items-center justify-between">
-          {step === "form" ? <button onClick={() => setStep("pick")} className="rounded-full bg-muted p-2"><ChevronLeft className="h-5 w-5" /></button> : <span />}
-          <h2 className="text-lg font-semibold">Nuevo hábito</h2>
-          <button onClick={onClose} aria-label="Cerrar" className="rounded-full bg-muted p-2"><X className="h-5 w-5" /></button>
-        </div>
-
-        {step === "pick" ? (
-          <>
-            <h3 className="mb-3 font-bold">Ideas para empezar</h3>
-            <div className="grid grid-cols-2 gap-3">
-              {TEMPLATES.map((t) => (
-                <button key={t.title} onClick={() => { const h = t.habits[0]!; up({ name: h.name, icon: h.icon, micro: h.micro, color: t.bg }); setStep("form"); }} className="flex aspect-square flex-col justify-between rounded-3xl p-4 text-left text-foreground transition-transform active:scale-95 dark:text-background" style={{ background: t.bg }}>
-                  <span className="text-5xl">{t.emoji}</span>
-                  <span className="font-display text-lg font-semibold">{t.title}</span>
-                </button>
-              ))}
-            </div>
-            <button onClick={() => setStep("form")} className="mt-4 w-full rounded-3xl border-2 border-dashed py-5 font-bold text-muted-foreground">✨ Crear hábito personalizado</button>
-          </>
-        ) : (
-          <div className="space-y-5">
-            <div className="flex flex-col items-center gap-3">
-              <div className="flex h-20 w-20 items-center justify-center rounded-3xl text-4xl" style={{ background: f.color }}>{f.icon}</div>
-              <input value={f.name} onChange={(e) => up({ name: e.target.value })} placeholder="Nombre del hábito" className="w-full bg-transparent text-center font-display text-2xl outline-none placeholder:text-muted-foreground" />
-            </div>
-            <Section title="Icono">
-              <div className="grid grid-cols-8 gap-2">{ICONS.map((i) => <button key={i} onClick={() => up({ icon: i })} className={`rounded-xl p-1.5 text-2xl ${f.icon === i ? "bg-muted ring-2 ring-primary" : ""}`}>{i}</button>)}</div>
-            </Section>
-            <Section title="¿Por qué es importante? (El propósito)">
-              <textarea value={f.purpose} onChange={(e) => up({ purpose: e.target.value })} rows={2} placeholder="Quiero hacerlo porque…" className="w-full resize-none rounded-2xl bg-muted p-3 outline-none" />
-            </Section>
-            <Section title="Versión mini (para días difíciles)">
-              <input value={f.micro} onChange={(e) => up({ micro: e.target.value })} placeholder="Ej. solo tender la cama" className="w-full rounded-2xl bg-muted p-3 outline-none" />
-            </Section>
-            <Section title="Color">
-              <div className="no-scrollbar mb-3 flex gap-2 overflow-x-auto">{Object.keys(PALETTES).map((p) => <button key={p} onClick={() => setPal(p)} className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${pal === p ? "bg-primary text-primary-foreground" : "bg-muted"}`}>{p}</button>)}</div>
-              <div className="flex gap-3">{(PALETTES[pal] ?? []).map((c) => <button key={c} onClick={() => up({ color: c })} aria-label={c} className={`h-10 w-10 rounded-full ${f.color === c ? "ring-4 ring-primary ring-offset-2 ring-offset-background" : ""}`} style={{ background: c }} />)}</div>
-            </Section>
-            <Section title="Momento del día">
-              <div className="grid grid-cols-4 gap-2">{([["morning", "Mañana"], ["afternoon", "Tarde"], ["evening", "Noche"], ["anytime", "Cuando sea"]] as const).map(([k, l]) => <button key={k} onClick={() => up({ period: k, time: k === "morning" ? "07:00" : k === "afternoon" ? "14:00" : k === "evening" ? "20:00" : f.time })} className={`rounded-2xl py-2 text-xs font-bold ${f.period === k ? "bg-primary text-primary-foreground" : "bg-muted"}`}>{l}</button>)}</div>
-              {f.period !== "anytime" && <input type="time" value={f.time} onChange={(e) => up({ time: e.target.value })} className="mt-2 w-full rounded-2xl bg-muted p-3 outline-none" />}
-            </Section>
-            <Section title="Frecuencia">
-              <div className="flex justify-between">{DAYS.map((d, i) => { const on = f.days.includes(i); return <button key={i} onClick={() => up({ days: on ? f.days.filter((x) => x !== i) : [...f.days, i] })} className={`h-10 w-10 rounded-full text-sm font-bold ${on ? "bg-primary text-primary-foreground" : "bg-muted"}`}>{d}</button>; })}</div>
-            </Section>
-            <div className="card-soft divide-y">
-              <Row label="🔔 Recordatorio" checked={f.reminder} onChange={(v) => up({ reminder: v })} />
-              <Row label="❤️ Sincronizar con Apple Health" checked={f.health} onChange={(v) => up({ health: v })} />
-            </div>
-            <button disabled={!f.name.trim() || !f.days.length} onClick={save} className="w-full rounded-3xl bg-primary py-4 font-bold text-primary-foreground shadow-fab disabled:opacity-40">Guardar hábito</button>
-          </div>
-        )}
-      </div>
-    </div>
-  );
+  return <div role="dialog" aria-modal="true" aria-label={habit ? 'Editar hábito' : 'Nuevo hábito'} className="fixed inset-0 z-50 overflow-y-auto bg-background animate-in slide-in-from-bottom duration-300"><div className="mx-auto max-w-md px-5 pb-12 pt-6">
+    <header className="mb-6 flex items-center justify-between"><Button size="icon" variant="secondary" className="rounded-full" aria-label="Volver" onClick={() => step === 'form' && !habit ? setStep('pick') : onClose()}><ChevronLeft /></Button><h2 className="text-xl">{habit ? 'Editar hábito' : 'Nuevo hábito'}</h2><Button size="icon" variant="secondary" className="rounded-full" aria-label="Cerrar" onClick={onClose}><X /></Button></header>
+    {step === 'pick' ? <>
+      <div className="mb-5 flex items-center justify-between"><div><h3 className="text-xl">Un poquito cada día</h3><p className="text-sm text-muted-foreground">¿Qué quieres cultivar?</p></div><img src={sprout} alt="" width={80} height={80} className="h-20 w-20 object-contain" /></div>
+      <div className="mb-5 grid grid-cols-2 gap-3">{IDEAS.map(t => <Button key={t.title} variant="ghost" onClick={() => { setCategory(t.category); setSearch(''); }} className="idea-tile h-28 flex-col items-start justify-between rounded-3xl p-4" style={{ '--chosen-color': colorValue(t.color) } as React.CSSProperties}><span className="text-4xl">{t.icon}</span><span className="font-display text-lg">{t.title}</span></Button>)}</div>
+      <Button onClick={() => setStep('form')} className="mb-5 h-12 w-full rounded-full"><Plus />Crear hábito personalizado</Button>
+      <div className="relative mb-4"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input aria-label="Buscar hábitos" value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar hábitos" className="pl-9" /></div>
+      <div className="no-scrollbar mb-4 flex gap-2 overflow-x-auto">{Object.keys(CATEGORIES).map(c => <Button key={c} size="sm" variant={category === c ? 'default' : 'secondary'} className="shrink-0 rounded-full" onClick={() => { setCategory(c as keyof typeof CATEGORIES); setSearch(''); }}>{c}</Button>)}</div>
+      <div className="divide-y divide-border">{templates.map(([name, icon, micro]) => <div key={name} className="flex items-center gap-3 py-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted text-2xl">{icon}</span><span className="flex-1 font-semibold">{name}</span><Button variant="ghost" size="icon" aria-label={`Agregar ${name}`} className="rounded-full text-primary" onClick={() => { up({ name, icon, micro, kind: category === 'Dejar de…' ? 'quit' : 'build' }); setStep('form'); }}><Plus /></Button></div>)}{templates.length === 0 && <p className="py-6 text-center text-muted-foreground">No encontramos hábitos con ese nombre.</p>}</div>
+    </> : <div className="space-y-6">
+      <div className="flex flex-col items-center gap-3"><span className="swatch flex h-20 w-20 items-center justify-center rounded-3xl text-4xl" style={{ '--chosen-color': colorValue(f.color) } as React.CSSProperties}>{f.icon}</span><Input aria-label="Nombre del hábito" value={f.name} onChange={e => up({ name: e.target.value })} placeholder="Nombre del hábito" className="h-12 border-0 bg-transparent text-center font-display text-xl shadow-none" /></div>
+      <Section title="Icono"><div className="grid grid-cols-8 gap-1">{ICONS.map(i => <Button key={i} variant="ghost" aria-label={`Icono ${i}`} aria-pressed={f.icon === i} className={`h-10 w-full p-0 text-2xl ${f.icon === i ? 'bg-muted ring-2 ring-primary' : ''}`} onClick={() => up({ icon: i })}>{i}</Button>)}</div></Section>
+      <Section title="¿Por qué es importante? (El propósito)"><textarea aria-label="Propósito" value={f.purpose} onChange={e => up({ purpose: e.target.value })} rows={2} placeholder="Quiero hacerlo porque…" className="w-full resize-none rounded-2xl bg-muted p-3 outline-none" /></Section>
+      <Section title="Versión mini (para días difíciles)"><Input aria-label="Versión mini" value={f.micro} onChange={e => up({ micro: e.target.value })} placeholder="Algo pequeñito que sí puedo hacer" /></Section>
+      <Section title="Color"><ColorPicker value={f.color} onChange={color => up({ color })} /></Section>
+      <Section title="Tipo de hábito"><div className="grid grid-cols-2 gap-2"><Button variant={f.kind === 'build' ? 'default' : 'secondary'} onClick={() => up({ kind: 'build' })}>Cultivar 🌱</Button><Button variant={f.kind === 'quit' ? 'default' : 'secondary'} onClick={() => up({ kind: 'quit' })}>Dejar atrás 🍃</Button></div></Section>
+      <Section title="Meta diaria"><div className="grid grid-cols-[100px_1fr] gap-3"><Input aria-label="Cantidad de la meta" type="number" min={1} max={999} value={f.goal} onChange={e => up({ goal: Number(e.target.value) })} /><select aria-label="Unidad de la meta" className="rounded-lg border bg-background px-3" value={f.unit} onChange={e => up({ unit: e.target.value })}>{['veces','vasos','minutos','páginas','pasos','sesiones'].map(u => <option key={u}>{u}</option>)}</select></div></Section>
+      <Section title="Momento del día"><div className="grid grid-cols-2 gap-2">{([['morning','☀️ Mañana'],['afternoon','🌤️ Tarde'],['evening','🌙 Noche'],['anytime','✨ Cuando sea']] as const).map(([k,l]) => <Button key={k} variant={f.period === k ? 'default' : 'secondary'} onClick={() => up({ period: k, time: k === 'morning' ? '07:00' : k === 'afternoon' ? '14:00' : '20:00' })}>{l}</Button>)}</div>{f.period !== 'anytime' && <Input aria-label="Horario" type="time" value={f.time} onChange={e => up({ time: e.target.value })} className="mt-3" />}</Section>
+      <Section title="Frecuencia"><div className="mb-3 flex gap-2"><Button size="sm" variant="secondary" onClick={() => up({ days: [0,1,2,3,4,5,6] })}>Todos los días</Button><Button size="sm" variant="secondary" onClick={() => up({ days: [1,2,3,4,5] })}>Entre semana</Button></div><div className="grid grid-cols-7 gap-1">{DAYS.map((d,i) => <Button key={d} aria-label={d} aria-pressed={f.days.includes(i)} variant={f.days.includes(i) ? 'default' : 'secondary'} className="h-10 w-full rounded-full px-0 text-[11px]" onClick={() => up({ days: f.days.includes(i) ? f.days.filter(x => x !== i) : [...f.days,i] })}>{d}</Button>)}</div></Section>
+      <div className="divide-y divide-border"><label className="flex items-center justify-between py-4 font-semibold">🔔 Recordatorio<Switch checked={f.reminder} onCheckedChange={reminder => up({ reminder })} /></label><p className="pb-3 text-xs text-muted-foreground">El horario se guarda; las notificaciones todavía no se envían.</p><label className="flex items-center justify-between py-4 font-semibold">❤️ Apple Health<Switch checked={f.health} onCheckedChange={health => up({ health })} /></label><p className="text-xs text-muted-foreground">Preferencia guardada; conexión con Apple Health no disponible.</p></div>
+      <Button disabled={!validHabit(f.name,f.days,f.goal)} onClick={save} className="h-12 w-full rounded-full">{habit ? 'Guardar cambios' : 'Guardar hábito'}</Button>
+      {habit && <Button variant="ghost" className="w-full text-destructive" onClick={() => { if (window.confirm('¿Eliminar este hábito y su historial?')) { deleteHabit(habit.id); onClose(); } }}><Trash2 />Eliminar hábito</Button>}
+    </div>}
+  </div></div>;
 }
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return <div><p className="mb-2 text-sm font-bold text-muted-foreground">{title}</p>{children}</div>;
-}
-function Row({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
-  return <label className="flex items-center justify-between p-4 font-semibold">{label}<Switch checked={checked} onCheckedChange={onChange} /></label>;
-}
+function Section({ title, children }: { title: string; children: ReactNode }) { return <section><h3 className="mb-3 font-sans text-sm font-bold text-muted-foreground">{title}</h3>{children}</section>; }
