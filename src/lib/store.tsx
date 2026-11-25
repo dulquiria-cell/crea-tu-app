@@ -52,6 +52,8 @@ export type State = {
   background: string;
   celebrations: boolean;
   view: "list" | "week";
+  companion: string;
+  companionName: string;
 };
 
 export const dateKey = (d: Date) => {
@@ -86,6 +88,8 @@ export const makeInitial = (): State => ({
   background: "garden",
   celebrations: true,
   view: "list",
+  companion: "plant",
+  companionName: "Brotecito",
 });
 
 export type StoreContextValue = State & {

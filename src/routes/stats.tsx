@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Screen } from "@/components/app/BottomNav";
+import { companionImage, companionStage, STAGES } from "@/lib/companions";
 import { dateKey, dayRatio, habitStreak, habitsFor, overallStreak, useStore } from "@/lib/store";
 
 export const Route = createFileRoute("/stats")({
@@ -17,7 +18,7 @@ export const Route = createFileRoute("/stats")({
 });
 
 function Stats() {
-  const { habits } = useStore();
+  const { habits, companion, companionName } = useStore();
   const [m, setM] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const now = new Date();
   const dim = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
@@ -29,6 +30,7 @@ function Stats() {
   const perfect = past.filter((d) => dayRatio(habits, d) >= 1).length;
   const best = Math.max(0, ...habits.map(habitStreak));
   const streak = overallStreak(habits);
+  const stage = companionStage(best); const next = STAGES[stage + 1];
   const C = 2 * Math.PI * 42;
 
   const badges = [
@@ -42,6 +44,7 @@ function Stats() {
 
   return (
     <Screen title="Estadísticas" subtitle="Tu progreso">
+      <div className="card-soft mb-4 flex items-center gap-4 p-4"><img src={companionImage(companion, stage)} alt={companionName} width={80} height={80} loading="lazy" className="h-20 w-20 rounded-full object-cover" /><div><p className="font-display text-lg">{companionName} · {STAGES[stage]?.name}</p><p className="text-sm text-muted-foreground">{next ? `Faltan ${next.min - best} días de racha para «${next.name}»` : "¡Llegó a su máxima etapa!"}</p></div></div>
       <div className="card-soft mb-4 p-4">
         <div className="mb-3 flex items-center justify-between">
           <button onClick={() => setM(new Date(m.getFullYear(), m.getMonth() - 1, 1))} className="rounded-full bg-muted p-2"><ChevronLeft className="h-4 w-4" /></button>

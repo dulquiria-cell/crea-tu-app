@@ -35,3 +35,4 @@ use the editor.
 - Keep one auth listener in StoreProvider inside the root; identity transitions refresh navigation and caches without refetching after sign-out.
 - Centralize palette names and habit goal rules in shared modules to keep creation, editing and completion consistent.
 - Define the store context in a separate, non-component module so hot updates of store logic do not disconnect mounted providers from consumers.
+- Companion art lives as per-stage images in src/assets/companions named <id>-<stage>; growth logic stays in src/lib/companions.ts so home, stats and settings agree.

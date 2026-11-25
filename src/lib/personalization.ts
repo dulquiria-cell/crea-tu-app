@@ -7,7 +7,7 @@ export const PALETTES: Record<string, string[]> = {
   Oriental: ['ruby', 'jade', 'sun', 'ink', 'salmon', 'ice', 'berry', 'ochre'],
 };
 export const colorValue = (color: string) => color.startsWith('#') || color.startsWith('oklch') ? color : `var(--swatch-${color})`;
-export const AVATARS = ['🦊','🐼','🐨','🐰','🐸','🐱','🐶','🐙','🦋','🌻','🌱','🍓','🍑','🌈','☁️','⭐'];
+export const AVATARS = ['🦊','🐼','🐨','🐰','🐸','🐱','🐶','🐙','🦋','🌻','🌱','🍓','🍑','🌈','☁️','⭐','😊','😎','🥰','🤓','😺','🦄','🐢','🦜','🐝','🌸','🌙','🔥','🎀','🍀','🧸','💜'];
 export const ICONS = ['💧','🧘','📚','🏃','🥗','😴','✍️','🌿','🎨','🧹','💊','🙏','🎧','☀️','🚶','💪','🍎','🦷','🛁','🧴','🚲','🏊','🧠','⏰','📱','🚭','💰','🪴','🎹','🐾','☕','🌙'];
 export const CATEGORIES = {
   Populares: [['Beber agua','💧','Un sorbo de agua'],['Leer 15 minutos','📚','Leer una página'],['Meditar','🧘','Tres respiraciones']],
