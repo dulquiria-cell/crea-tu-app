@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Link } from '@tanstack/react-router';
 import { colorValue } from '@/lib/personalization';
 import { MoodFace } from '@/components/app/MoodCheckin';
-import { companionImage, companionStage, STAGES } from '@/lib/companions';
+import { companionImage, companionStage } from '@/lib/companions';
 import type { CSSProperties } from 'react';
 import { MOODS, dateKey, dayRatio, habitStreak, habitsFor, useStore } from "@/lib/store";
 
@@ -45,7 +45,7 @@ function Home() {
     <Screen title={key === today ? "Hoy" : sel.toLocaleDateString("es", { weekday: "long", day: "numeric" })} subtitle={`Hola, ${name}`} action={<Button asChild variant="ghost" className="h-11 rounded-full bg-card"><Link to={user ? '/settings' : '/auth'} aria-label={user ? 'Mi cuenta' : 'Iniciar sesión'}>{user ? avatar : 'Entrar'}</Link></Button>}>
       {syncStatus === 'loading' && <p role="status" className="mb-4 text-sm">Recuperando tu espacio…</p>}
       {syncError && <div className="mb-4"><p role="alert" className="text-sm text-destructive">{syncError}</p><Button variant="outline" onClick={retrySync}>Reintentar</Button></div>}
-      <div className="mb-5 flex items-center justify-between gap-4"><div><h2 className="text-xl">Cada paso cuenta</h2><p className="mt-1 text-sm text-muted-foreground">{done === list.length && list.length ? '¡Lo hiciste! Celebra tu día.' : 'A tu ritmo, sin prisa.'}</p>{mood && <span className="mt-2 inline-flex items-center gap-2 text-xs font-bold"><span className="mini-mood"><MoodFace id={mood.id} cls={mood.cls} /></span>{mood.label}</span>}</div><figure className="shrink-0 text-center"><img src={companionImage(companion, stage)} alt={`${companionName}, tu compañero`} width={112} height={112} className="h-28 w-28 rounded-full object-cover" /><figcaption className="mt-1 text-[11px] font-bold text-muted-foreground">{companionName} · {STAGES[stage]?.name}</figcaption></figure></div>
+      <div className="mb-5 flex items-center justify-between gap-4"><div><h2 className="text-xl">Cada paso cuenta</h2><p className="mt-1 text-sm text-muted-foreground">{done === list.length && list.length ? '¡Lo hiciste! Celebra tu día.' : 'A tu ritmo, sin prisa.'}</p>{mood && <span className="mt-2 inline-flex items-center gap-2 text-xs font-bold"><span className="mini-mood"><MoodFace id={mood.id} cls={mood.cls} /></span>{mood.label}</span>}</div><figure className="shrink-0 text-center"><img src={companionImage(companion, stage)} alt={`${companionName}, tu compañero`} width={112} height={112} className="h-28 w-28 object-contain" />{companionName.trim() && <figcaption className="mt-1 text-[11px] font-bold text-muted-foreground">{companionName}</figcaption>}</figure></div>
       <div className="no-scrollbar -mx-5 mb-5 flex snap-x gap-2 overflow-x-auto px-5" ref={(el) => { if (el && !el.dataset["s"]) { el.scrollLeft = 14 * 58 - 120; el.dataset["s"] = "1"; } }}>
         {week.map((d) => {
           const k = dateKey(d); const active = k === key; const r = dayRatio(habits, d);

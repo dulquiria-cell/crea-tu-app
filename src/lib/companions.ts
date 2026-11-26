@@ -5,14 +5,13 @@ export const COMPANIONS: { id: CompanionId; label: string }[] = [
   { id: 'plant', label: 'Plantita' }, { id: 'cat', label: 'Gatito' }, { id: 'chick', label: 'Pollito' },
   { id: 'butterfly', label: 'Mariposa' }, { id: 'macaw', label: 'Guacamayo' }, { id: 'turtle', label: 'Tortuguita' },
 ];
-export const STAGES = [
-  { min: 0, name: 'Inicio' }, { min: 3, name: 'Semilla plantada' }, { min: 7, name: 'Brote' }, { min: 30, name: 'Árbol fuerte' },
-] as const;
+/** Growth thresholds in days of best streak: 7 days, ~1 month, ~4 months, ~6 months. */
+export const STAGES = [0, 7, 30, 120, 180] as const;
 
-/** Stage index (0-3) from the best current habit streak in days. */
+/** Stage index (0-4) from the best current habit streak in days. */
 export function companionStage(bestStreak: number) {
   let s = 0;
-  STAGES.forEach((st, i) => { if (bestStreak >= st.min) s = i; });
+  STAGES.forEach((min, i) => { if (bestStreak >= min) s = i; });
   return s;
 }
 export const companionImage = (id: string, stage: number) =>

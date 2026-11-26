@@ -44,7 +44,7 @@ function Stats() {
 
   return (
     <Screen title="Estadísticas" subtitle="Tu progreso">
-      <div className="card-soft mb-4 flex items-center gap-4 p-4"><img src={companionImage(companion, stage)} alt={companionName} width={80} height={80} loading="lazy" className="h-20 w-20 rounded-full object-cover" /><div><p className="font-display text-lg">{companionName} · {STAGES[stage]?.name}</p><p className="text-sm text-muted-foreground">{next ? `Faltan ${next.min - best} días de racha para «${next.name}»` : "¡Llegó a su máxima etapa!"}</p></div></div>
+      <div className="card-soft mb-4 flex items-center gap-4 p-4"><img src={companionImage(companion, stage)} alt={companionName} width={80} height={80} loading="lazy" className="h-20 w-20 object-contain" /><div>{companionName.trim() && <p className="font-display text-lg">{companionName}</p>}<p className="text-sm text-muted-foreground">{next !== undefined ? "Sigue con tus rachas y verás cómo crece." : "¡Ha crecido muchísimo contigo!"}</p></div></div>
       <div className="card-soft mb-4 p-4">
         <div className="mb-3 flex items-center justify-between">
           <button onClick={() => setM(new Date(m.getFullYear(), m.getMonth() - 1, 1))} className="rounded-full bg-muted p-2"><ChevronLeft className="h-4 w-4" /></button>
