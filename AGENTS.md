@@ -36,3 +36,4 @@ use the editor.
 - Centralize palette names and habit goal rules in shared modules to keep creation, editing and completion consistent.
 - Define the store context in a separate, non-component module so hot updates of store logic do not disconnect mounted providers from consumers.
 - Companion art lives as per-stage images in src/assets/companions named <id>-<stage>; growth logic stays in src/lib/companions.ts so home, stats and settings agree.
+- Keep emotion identifiers and options in src/lib/moods.ts; stable identifiers preserve previously saved check-ins across visual redesigns.

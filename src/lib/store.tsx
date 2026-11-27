@@ -7,14 +7,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { advanceProgress } from './habit-rules';
 import { StoreContext } from './store-context';
 
-export type Mood = "awful" | "bad" | "neutral" | "good" | "excellent";
-export const MOODS: { id: Mood; label: string; emoji: string; cls: string }[] = [
-  { id: "awful", label: "Fatal", emoji: "😣", cls: "bg-mood-awful" },
-  { id: "bad", label: "Mal", emoji: "😕", cls: "bg-mood-bad" },
-  { id: "neutral", label: "Normal", emoji: "😐", cls: "bg-mood-neutral" },
-  { id: "good", label: "Bien", emoji: "🙂", cls: "bg-mood-good" },
-  { id: "excellent", label: "Excelente", emoji: "🤩", cls: "bg-mood-excellent" },
-];
+import type { Mood } from './moods';
+export { MOODS, type Mood } from './moods';
 
 export type Habit = {
   id: string;

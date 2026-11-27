@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { supabase } from '@/integrations/supabase/client';
 import { lovable } from '@/integrations/lovable';
 import { useStore } from '@/lib/store';
-import sprout from '@/assets/sprout.png';
+import { GoogleMark } from '@/components/app/GoogleMark';
 
 export const Route = createFileRoute('/auth')({
   head: () => ({ meta: [{ title: 'Tu cuenta · MindfulHabit' }, { name: 'description', content: 'Entra a tu espacio personal y lleva tus hábitos contigo.' }, { property: 'og:title', content: 'Tu cuenta · MindfulHabit' }, { property: 'og:description', content: 'Entra a tu espacio personal y lleva tus hábitos contigo.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' }] }),
@@ -36,7 +36,7 @@ function Auth() {
   };
   return <main className="mx-auto max-w-md px-6 pb-12 pt-6">
     <Button asChild variant="ghost" size="icon"><Link to="/" aria-label="Volver a inicio"><ArrowLeft /></Link></Button>
-    <div className="text-center"><img src={sprout} alt="" width={160} height={160} className="mx-auto h-32 w-32 object-contain" /><p className="text-sm font-bold text-primary">MindfulHabit</p><h1 className="mt-2 text-3xl">Tu pequeño espacio</h1><p className="mt-2 text-muted-foreground">Tus hábitos contigo, donde estés.</p></div>
+    <div className="mt-5 text-center"><p className="text-sm font-bold text-primary">MindfulHabit</p><h1 className="mt-2 text-3xl">Tu pequeño espacio</h1><p className="mt-2 text-muted-foreground">Tus hábitos contigo, donde estés.</p></div>
     <div className="my-6 grid grid-cols-2 gap-2 rounded-2xl bg-muted p-1">{(['login', 'signup'] as const).map(m => <Button key={m} variant={mode === m ? 'default' : 'ghost'} onClick={() => { setMode(m); setError(''); setNotice(''); }}>{m === 'login' ? 'Iniciar sesión' : 'Crear cuenta'}</Button>)}</div>
     <form onSubmit={submit} className="space-y-4">
       {mode === 'signup' && <label className="block text-sm font-bold">Tu nombre<Input aria-label="Tu nombre" required value={name} onChange={e => setName(e.target.value)} autoComplete="name" className="mt-1 h-12" /></label>}
@@ -47,6 +47,7 @@ function Auth() {
     </form>
     <Button variant="link" className="my-3 w-full" onClick={() => { setMode(mode === 'forgot' ? 'login' : 'forgot'); setNotice(''); setError(''); }}>{mode === 'forgot' ? 'Volver a iniciar sesión' : 'Olvidé mi contraseña'}</Button>
     <div className="mb-4 flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />o<span className="h-px flex-1 bg-border" /></div>
-    <Button disabled={busy} className="apple-button h-12 w-full rounded-xl" onClick={async () => { setError(''); setBusy(true); try { const result = await lovable.auth.signInWithOAuth('apple', { redirect_uri: window.location.origin }); if (result.error) setError(result.error.message); } catch { setError('No pudimos conectar con Apple. Inténtalo de nuevo.'); } finally { setBusy(false); } }}>Continue with Apple</Button>
+    <Button type="button" variant="outline" disabled={busy} className="google-button mb-3 h-12 w-full rounded-xl" onClick={async () => { setError(''); setBusy(true); try { const result = await lovable.auth.signInWithOAuth('google', { redirect_uri: window.location.origin }); if (result.error) setError(result.error.message); } catch { setError('No pudimos conectar con Google. Inténtalo de nuevo.'); } finally { setBusy(false); } }}><GoogleMark />Continuar con Google</Button>
+    <Button type="button" disabled={busy} className="apple-button h-12 w-full rounded-xl" onClick={async () => { setError(''); setBusy(true); try { const result = await lovable.auth.signInWithOAuth('apple', { redirect_uri: window.location.origin }); if (result.error) setError(result.error.message); } catch { setError('No pudimos conectar con Apple. Inténtalo de nuevo.'); } finally { setBusy(false); } }}>Continue with Apple</Button>
   </main>;
 }

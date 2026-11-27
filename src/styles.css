@@ -34,6 +34,8 @@
   --color-ring: var(--ring);
   --color-mood-awful: var(--mood-awful);
   --color-mood-bad: var(--mood-bad);
+  --color-mood-poor: var(--mood-poor);
+  --color-mood-great: var(--mood-great);
   --color-mood-neutral: var(--mood-neutral);
   --color-mood-good: var(--mood-good);
   --color-mood-excellent: var(--mood-excellent);
@@ -144,8 +146,12 @@
   --scene-sky: linear-gradient(160deg, #e4f6fd, #f3f7fb 65%, #eff7e9);
   --scene-paper: #f9fafb;
   --apple-background: #000; --apple-foreground: #fff;
+  --google-background: #fff; --google-foreground: #1f1f1f; --google-border: #747775;
+  --mood-poor: #707deb; --mood-great: #f3df78;
+  --mood-ink: oklch(0.2 0.02 280); --mood-blush: #ef8e80; --mood-tongue: #e99a91;
+  --mood-tear: #91bfda;
 }
-.dark { --apple-background: #fff; --apple-foreground: #000; }
+.dark { --apple-background: #fff; --apple-foreground: #000; --google-background: #131314; --google-foreground: #e3e3e3; --google-border: #8e918f; }
 :root[data-scene="garden"] { --gradient-app: var(--scene-garden); }
 :root[data-scene="cloud"] { --gradient-app: var(--scene-cloud); }
 :root[data-scene="peach"] { --gradient-app: var(--scene-peach); }
@@ -162,19 +168,30 @@
 .scene-peach { background: var(--scene-peach); } .scene-rose { background: var(--scene-rose); }
 .scene-sky { background: var(--scene-sky); } .scene-paper { background: var(--scene-paper); }
 .apple-button, .apple-button:hover { background: var(--apple-background); color: var(--apple-foreground); font-family: system-ui, sans-serif; font-size: 20px; }
-.mood-orbit { position: relative; width: 100%; height: 355px; margin: 12px auto; }
-.mood-question { position: absolute; top: 140px; left: 0; width: 100%; }
-.mood-option { position: absolute; width: 88px; white-space: normal; }
-.mood-position-awful { top: 15px; left: 35px; } .mood-position-excellent { top: 15px; right: 35px; }
-.mood-position-bad { top: 125px; left: 0; } .mood-position-good { top: 125px; right: 0; }
-.mood-position-neutral { bottom: 0; left: calc(50% - 44px); }
-.mood-face { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 66px; height: 66px; border-radius: 50%; color: var(--swatch-foreground); box-shadow: inset -6px -5px 0 color-mix(in oklab, var(--foreground) 9%, transparent); }
-.mood-eyes { font-family: system-ui, sans-serif; font-size: 22px; line-height: 18px; white-space: pre; }
-.mood-mouth { width: 15px; height: 8px; border-bottom: 3px solid currentColor; border-radius: 0 0 15px 15px; margin-top: 3px; }
-.mood-mouth.sad { transform: rotate(180deg); margin-top: 7px; } .mood-mouth.neutral { height: 3px; border-radius: 0; margin-top: 7px; }
-.mini-mood { width: 36px; height: 36px; } .mini-mood .mood-face { transform: scale(.55); transform-origin: top left; }
+.google-button, .google-button:hover { background: var(--google-background); color: var(--google-foreground); border: 1px solid var(--google-border); font-size: 14px; font-weight: 600; gap: 10px; padding-inline: 12px; }
+.mood-orbit { position: relative; width: 100%; height: 420px; margin: 18px auto; }
+.mood-question { position: absolute; top: 165px; left: 24%; width: 52%; line-height: 1.3; }
+.mood-option { position: absolute; width: 82px; height: 102px; white-space: normal; border-radius: 0; background: transparent; }
+.mood-option:hover { background: transparent; }
+.mood-option:hover .mood-face { transform: translateY(-3px) rotate(-4deg); }
+.mood-position-awful { top: 0; left: 18%; } .mood-position-excellent { top: 0; right: 18%; }
+.mood-position-bad { top: 124px; left: 0; } .mood-position-great { top: 124px; right: 0; }
+.mood-position-poor { top: 254px; left: 7%; } .mood-position-good { top: 254px; right: 7%; }
+.mood-position-neutral { bottom: 0; left: calc(50% - 41px); }
+.mood-face { display: block; width: 68px; height: 68px; border-radius: 50%; transition: transform .2s ease; }
+.mood-art { display: block; width: 100%; height: 100%; color: inherit; }
+.mood-art > circle, .mood-art > path:first-of-type { color: inherit; }
+.bg-mood-awful .mood-art { color: var(--mood-awful); } .bg-mood-bad .mood-art { color: var(--mood-bad); }
+.bg-mood-poor .mood-art { color: var(--mood-poor); } .bg-mood-neutral .mood-art { color: var(--mood-neutral); }
+.bg-mood-good .mood-art { color: var(--mood-good); } .bg-mood-great .mood-art { color: var(--mood-great); }
+.bg-mood-excellent .mood-art { color: var(--mood-excellent); }
+.mood-shade { fill: var(--mood-ink); opacity: .09; }
+.mood-features { stroke: var(--mood-ink); } .mood-ink { fill: var(--mood-ink); stroke: none; }
+.mood-tongue { stroke: var(--mood-tongue); } .mood-blush { fill: var(--mood-blush); opacity: .5; }
+.mood-tear { fill: var(--mood-tear); }
+.mini-mood { display: inline-block; width: 36px; height: 36px; } .mini-mood .mood-face { width: 36px; height: 36px; }
 .week-table { display: grid; grid-template-columns: minmax(120px, 1fr) repeat(7, 30px); gap: 5px; align-items: center; min-width: 365px; }
 .week-cell { width: 30px; height: 30px; border-radius: 7px; padding: 0; background: color-mix(in oklab, var(--chosen-color) 28%, var(--background)); color: var(--foreground); }
 .week-cell.completed { background: var(--chosen-color); color: var(--swatch-foreground); }
-@media (max-width: 370px) { .mood-position-awful { left: 25px; } .mood-position-excellent { right: 25px; } .mood-question { font-size: 20px; } }
+@media (max-height: 660px) { .mood-orbit { height: 360px; margin-block: 10px; } .mood-position-bad, .mood-position-great { top: 105px; } .mood-position-poor, .mood-position-good { top: 215px; } .mood-question { top: 145px; } .mood-face { width: 58px; height: 58px; } .mood-option { height: 88px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
