@@ -222,7 +222,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
     today: today(),
     set: (p) => setS((o) => ({ ...o, ...p })),
-    setMood: (m) => setS((o) => ({ ...o, moods: { ...o.moods, [today()]: m } })),
+    setMood: (m) => setS((o) => {
+      const d = today();
+      const dow = new Date().getDay();
+      const isHeavy = m === "awful" || m === "bad";
+      const habits = o.habits.map((h) => {
+        if (!h.micro || !h.days.includes(dow) || h.completions.includes(d)) return h;
+        const u = h.useMicro ?? [];
+        const has = u.includes(d);
+        if (isHeavy && !has) return { ...h, useMicro: [...u, d] };
+        if (!isHeavy && has) return { ...h, useMicro: u.filter((x) => x !== d) };
+        return h;
+      });
+      return { ...o, moods: { ...o.moods, [d]: m }, habits };
+    }),
     toggle: (id, d) => upHabit(id, (h) => {
       const goal = h.goal ?? 1;
       const current = h.completions.includes(d) ? goal : (h.progress?.[d] ?? 0);
