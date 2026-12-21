@@ -9,7 +9,7 @@ import { useStore } from '@/lib/store';
 import { GoogleMark } from '@/components/app/GoogleMark';
 
 export const Route = createFileRoute('/auth')({
-  head: () => ({ meta: [{ title: 'Tu cuenta · MindfulHabit' }, { name: 'description', content: 'Entra a tu espacio personal y lleva tus hábitos contigo.' }, { property: 'og:title', content: 'Tu cuenta · MindfulHabit' }, { property: 'og:description', content: 'Entra a tu espacio personal y lleva tus hábitos contigo.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' }] }),
+  head: () => ({ meta: [{ title: 'Tu cuenta · AlmaDiaria' }, { name: 'description', content: 'Entra a tu espacio personal y lleva tus hábitos contigo.' }, { property: 'og:title', content: 'Tu cuenta · AlmaDiaria' }, { property: 'og:description', content: 'Entra a tu espacio personal y lleva tus hábitos contigo.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' }] }),
   component: Auth,
 });
 function Auth() {
@@ -36,7 +36,7 @@ function Auth() {
   };
   return <main className="mx-auto max-w-md px-6 pb-12 pt-6">
     <Button asChild variant="ghost" size="icon"><Link to="/" aria-label="Volver a inicio"><ArrowLeft /></Link></Button>
-    <div className="mt-5 text-center"><p className="text-sm font-bold text-primary">MindfulHabit</p><h1 className="mt-2 text-3xl">Tu pequeño espacio</h1><p className="mt-2 text-muted-foreground">Tus hábitos contigo, donde estés.</p></div>
+    <div className="mt-5 text-center"><p className="text-sm font-bold text-primary">AlmaDiaria</p><h1 className="mt-2 text-3xl">Tu pequeño espacio</h1><p className="mt-2 text-muted-foreground">Tus hábitos contigo, donde estés.</p></div>
     <div className="my-6 grid grid-cols-2 gap-2 rounded-2xl bg-muted p-1">{(['login', 'signup'] as const).map(m => <Button key={m} variant={mode === m ? 'default' : 'ghost'} onClick={() => { setMode(m); setError(''); setNotice(''); }}>{m === 'login' ? 'Iniciar sesión' : 'Crear cuenta'}</Button>)}</div>
     <form onSubmit={submit} className="space-y-4">
       {mode === 'signup' && <label className="block text-sm font-bold">Tu nombre<Input aria-label="Tu nombre" required value={name} onChange={e => setName(e.target.value)} autoComplete="name" className="mt-1 h-12" /></label>}

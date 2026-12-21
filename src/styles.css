@@ -194,4 +194,25 @@
 .week-cell { width: 30px; height: 30px; border-radius: 7px; padding: 0; background: color-mix(in oklab, var(--chosen-color) 28%, var(--background)); color: var(--foreground); }
 .week-cell.completed { background: var(--chosen-color); color: var(--swatch-foreground); }
 @media (max-height: 660px) { .mood-orbit { height: 360px; margin-block: 10px; } .mood-position-bad, .mood-position-great { top: 105px; } .mood-position-poor, .mood-position-good { top: 215px; } .mood-question { top: 145px; } .mood-face { width: 58px; height: 58px; } .mood-option { height: 88px; } }
+@keyframes quote-ripple {
+  0% { transform: scale(0.45); opacity: 0.45; }
+  70% { opacity: 0.16; }
+  100% { transform: scale(1.75); opacity: 0; }
+}
+@keyframes quote-breathe {
+  0% { opacity: 0; transform: translateY(8px) scale(0.97); }
+  15% { opacity: 1; transform: translateY(0) scale(1); }
+  85% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-6px) scale(0.99); }
+}
+.quote-ripple-ring { position: absolute; left: 50%; top: 50%; width: 220px; height: 220px; margin-left: -110px; margin-top: -110px; border-radius: 9999px; border: 1.5px solid color-mix(in oklab, var(--primary) 35%, transparent); background: radial-gradient(circle, color-mix(in oklab, var(--primary) 12%, transparent) 0%, transparent 70%); animation: quote-ripple 3.6s cubic-bezier(0.22, 1, 0.36, 1) infinite; pointer-events: none; }
+.quote-ripple-ring-2 { animation-delay: 1.1s; }
+.quote-ripple-ring-3 { animation-delay: 2.2s; }
+.quote-breathe { animation: quote-breathe 3.8s ease-in-out forwards; }
+@keyframes confetti-fall {
+  0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translateY(260px) rotate(420deg); opacity: 0; }
+}
+.confetti-piece { position: absolute; top: -10px; width: 8px; height: 12px; border-radius: 2px; animation: confetti-fall 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

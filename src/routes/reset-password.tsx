@@ -4,7 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 export const Route = createFileRoute('/reset-password')({
-  head: () => ({ meta: [{ title: 'Nueva contraseña · MindfulHabit' }, { name: 'description', content: 'Recupera el acceso a tu espacio personal.' }, { property: 'og:title', content: 'Nueva contraseña · MindfulHabit' }, { property: 'og:description', content: 'Recupera el acceso a tu espacio personal.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' }] }), component: Reset,
+  head: () => ({ meta: [{ title: 'Nueva contraseña · AlmaDiaria' }, { name: 'description', content: 'Recupera el acceso a tu espacio personal.' }, { property: 'og:title', content: 'Nueva contraseña · AlmaDiaria' }, { property: 'og:description', content: 'Recupera el acceso a tu espacio personal.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' }] }), component: Reset,
 });
 function Reset() {
   const [recovery, setRecovery] = useState(false); const [password, setPassword] = useState(''); const [confirm, setConfirm] = useState(''); const [message, setMessage] = useState(''); const [done, setDone] = useState(false); const [busy, setBusy] = useState(false);

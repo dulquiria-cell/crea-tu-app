@@ -1,14 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, RefreshCw, Sparkles } from "lucide-react";
 import { Screen } from "@/components/app/BottomNav";
 import { dateKey, dayRatio, habitStreak, habitsFor, overallStreak, useStore } from "@/lib/store";
+import { pickRandomQuote } from "@/lib/quotes";
 
 export const Route = createFileRoute("/stats")({
   head: () => ({ meta: [
-    { title: "Estadísticas · MindfulHabit" },
+    { title: "Estadísticas · AlmaDiaria" },
     { name: "description", content: "Calendario mensual, rachas y logros de tus hábitos." },
-    { property: "og:title", content: "Estadísticas · MindfulHabit" },
+    { property: "og:title", content: "Estadísticas · AlmaDiaria" },
     { property: "og:description", content: "Calendario mensual, rachas y logros de tus hábitos." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -17,7 +18,7 @@ export const Route = createFileRoute("/stats")({
 });
 
 function Stats() {
-  const { habits } = useStore();
+  const { habits, quote, set } = useStore();
   const [m, setM] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const now = new Date();
   const dim = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
@@ -73,6 +74,23 @@ function Stats() {
         <Metric label="Racha general" value={`${streak} días`} />
         <Metric label="Hábitos activos" value={habits.length} />
       </div>
+
+      <section className="mb-5 rounded-3xl bg-warm p-5">
+        <div className="mb-2 flex items-center justify-between">
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-primary">
+            <Sparkles className="h-3.5 w-3.5" /> Frase del día
+          </span>
+          <button
+            type="button"
+            aria-label="Cambiar frase motivacional"
+            onClick={() => set({ quote: pickRandomQuote(quote) })}
+            className="rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground"
+          >
+            <RefreshCw className="h-4 w-4" />
+          </button>
+        </div>
+        <p className="font-display text-lg leading-snug">“{quote}”</p>
+      </section>
 
       <h2 className="mb-3 font-bold">Insignias</h2>
       <div className="grid grid-cols-3 gap-3">

@@ -1,11 +1,13 @@
 import { useState, type ReactNode } from 'react';
 import { X, ChevronLeft, Plus, Search, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { ColorPicker } from './ColorPicker';
 import { useStore, type Habit } from '@/lib/store';
 import { CATEGORIES, ICONS, colorValue } from '@/lib/personalization';
+import { pickEmoji } from '@/lib/companions';
 import { validHabit } from '@/lib/habit-rules';
 
 const DAYS = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
@@ -15,6 +17,7 @@ export function HabitModal({ onClose, habit }: { onClose: () => void; habit?: Ha
   const [step, setStep] = useState<'pick' | 'form'>(habit ? 'form' : 'pick');
   const [category, setCategory] = useState<keyof typeof CATEGORIES>('Populares');
   const [search, setSearch] = useState('');
+  const [customEmojiOpen, setCustomEmojiOpen] = useState(false);
   const [f, setF] = useState({ name: habit?.name ?? '', icon: habit?.icon ?? '💧', purpose: habit?.purpose ?? '', micro: habit?.micro ?? '', color: habit?.color ?? 'ice', period: habit?.period ?? 'morning', time: habit?.time ?? '07:00', days: habit?.days ?? [0,1,2,3,4,5,6], reminder: habit?.reminder ?? false, health: habit?.health ?? false, goal: habit?.goal ?? 1, unit: habit?.unit ?? 'veces', kind: habit?.kind ?? 'build' });
   const up = (p: Partial<typeof f>) => setF(o => ({ ...o, ...p }));
   const templates = (search ? Object.values(CATEGORIES).flat() : CATEGORIES[category]).filter(h => h[0].toLowerCase().includes(search.toLowerCase()));
@@ -34,7 +37,44 @@ export function HabitModal({ onClose, habit }: { onClose: () => void; habit?: Ha
       <div className="divide-y divide-border">{templates.map(([name, icon, micro]) => <div key={name} className="flex items-center gap-3 py-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted text-2xl">{icon}</span><span className="flex-1 font-semibold">{name}</span><Button variant="ghost" size="icon" aria-label={`Agregar ${name}`} className="rounded-full text-primary" onClick={() => { up({ name, icon, micro, kind: category === 'Dejar de…' ? 'quit' : 'build' }); setStep('form'); }}><Plus /></Button></div>)}{templates.length === 0 && <p className="py-6 text-center text-muted-foreground">No encontramos hábitos con ese nombre.</p>}</div>
     </> : <div className="space-y-6">
       <div className="flex flex-col items-center gap-3"><span className="swatch flex h-20 w-20 items-center justify-center rounded-3xl text-4xl" style={{ '--chosen-color': colorValue(f.color) } as React.CSSProperties}>{f.icon}</span><Input aria-label="Nombre del hábito" value={f.name} onChange={e => up({ name: e.target.value })} placeholder="Nombre del hábito" className="h-12 border-0 bg-transparent text-center font-display text-xl shadow-none" /></div>
-      <Section title="Icono"><div className="grid grid-cols-8 gap-1">{ICONS.map(i => <Button key={i} variant="ghost" aria-label={`Icono ${i}`} aria-pressed={f.icon === i} className={`h-10 w-full p-0 text-2xl ${f.icon === i ? 'bg-muted ring-2 ring-primary' : ''}`} onClick={() => up({ icon: i })}>{i}</Button>)}</div></Section>
+      <Section title="Icono">
+        <div className="grid grid-cols-8 gap-1">
+          {ICONS.slice(0, 7).map(i => (
+            <Button key={i} variant="ghost" aria-label={`Icono ${i}`} aria-pressed={f.icon === i} className={`h-10 w-full p-0 text-2xl ${f.icon === i ? 'bg-muted ring-2 ring-primary' : ''}`} onClick={() => { up({ icon: i }); setCustomEmojiOpen(false); }}>{i}</Button>
+          ))}
+          <Button
+            variant="secondary"
+            aria-label="Elegir emoji personalizado"
+            aria-expanded={customEmojiOpen}
+            className={`h-10 w-full p-0 ${!ICONS.slice(0, 7).includes(f.icon) ? 'ring-2 ring-primary' : ''}`}
+            onClick={() => setCustomEmojiOpen(v => !v)}
+          >
+            <Plus />
+          </Button>
+        </div>
+        {customEmojiOpen && (
+          <label className="mt-3 block text-xs font-semibold text-muted-foreground">
+            Escribe o pega cualquier emoji (desde tu teclado)
+            <input
+              autoFocus
+              aria-label="Emoji personalizado para el hábito"
+              inputMode="text"
+              placeholder={f.icon}
+              value=""
+              onChange={e => {
+                const em = pickEmoji(e.target.value);
+                if (em) {
+                  up({ icon: em });
+                  setCustomEmojiOpen(false);
+                } else {
+                  toast.error('Elige un emoji, no texto.');
+                }
+              }}
+              className="mt-1.5 h-12 w-full rounded-2xl border bg-card text-center text-2xl outline-none focus:ring-2 focus:ring-ring"
+            />
+          </label>
+        )}
+      </Section>
       <Section title="¿Por qué es importante? (El propósito)"><textarea aria-label="Propósito" value={f.purpose} onChange={e => up({ purpose: e.target.value })} rows={2} placeholder="Quiero hacerlo porque…" className="w-full resize-none rounded-2xl bg-muted p-3 outline-none" /></Section>
       <Section title="Versión mini (para días difíciles)"><Input aria-label="Versión mini" value={f.micro} onChange={e => up({ micro: e.target.value })} placeholder="Algo pequeñito que sí puedo hacer" /></Section>
       <Section title="Color"><ColorPicker value={f.color} onChange={color => up({ color })} /></Section>
@@ -42,7 +82,7 @@ export function HabitModal({ onClose, habit }: { onClose: () => void; habit?: Ha
       <Section title="Meta diaria"><div className="grid grid-cols-[100px_1fr] gap-3"><Input aria-label="Cantidad de la meta" type="number" min={1} max={999} value={f.goal} onChange={e => up({ goal: Number(e.target.value) })} /><select aria-label="Unidad de la meta" className="rounded-lg border bg-background px-3" value={f.unit} onChange={e => up({ unit: e.target.value })}>{['veces','vasos','minutos','páginas','pasos','sesiones'].map(u => <option key={u}>{u}</option>)}</select></div></Section>
       <Section title="Momento del día"><div className="grid grid-cols-2 gap-2">{([['morning','☀️ Mañana'],['afternoon','🌤️ Tarde'],['evening','🌙 Noche'],['anytime','✨ Cuando sea']] as const).map(([k,l]) => <Button key={k} variant={f.period === k ? 'default' : 'secondary'} onClick={() => up({ period: k, time: k === 'morning' ? '07:00' : k === 'afternoon' ? '14:00' : '20:00' })}>{l}</Button>)}</div>{f.period !== 'anytime' && <Input aria-label="Horario" type="time" value={f.time} onChange={e => up({ time: e.target.value })} className="mt-3" />}</Section>
       <Section title="Frecuencia"><div className="mb-3 flex gap-2"><Button size="sm" variant="secondary" onClick={() => up({ days: [0,1,2,3,4,5,6] })}>Todos los días</Button><Button size="sm" variant="secondary" onClick={() => up({ days: [1,2,3,4,5] })}>Entre semana</Button></div><div className="grid grid-cols-7 gap-1">{DAYS.map((d,i) => <Button key={d} aria-label={d} aria-pressed={f.days.includes(i)} variant={f.days.includes(i) ? 'default' : 'secondary'} className="h-10 w-full rounded-full px-0 text-[11px]" onClick={() => up({ days: f.days.includes(i) ? f.days.filter(x => x !== i) : [...f.days,i] })}>{d}</Button>)}</div></Section>
-      <div className="divide-y divide-border"><label className="flex items-center justify-between py-4 font-semibold">🔔 Recordatorio<Switch checked={f.reminder} onCheckedChange={reminder => up({ reminder })} /></label><p className="pb-3 text-xs text-muted-foreground">El horario se guarda; las notificaciones todavía no se envían.</p><div className="flex items-center justify-between py-4"><span className="font-semibold">Apple Health</span><span className="text-xs text-muted-foreground">No conectado</span></div><p className="pb-3 text-xs text-muted-foreground">Requiere una app para iPhone con permisos de Salud.</p><div className="flex items-center justify-between py-4"><span className="font-semibold">Google Health</span><span className="text-xs text-muted-foreground">Pendiente</span></div><p className="text-xs text-muted-foreground">La conexión de salud todavía no está configurada.</p></div>
+      <div className="divide-y divide-border"><label className="flex items-center justify-between py-4 font-semibold">🔔 Recordatorio<Switch checked={f.reminder} onCheckedChange={reminder => up({ reminder })} /></label><p className="pb-3 text-xs text-muted-foreground">El horario se guarda; las notificaciones todavía no se envían.</p></div>
       <Button disabled={!validHabit(f.name,f.days,f.goal)} onClick={save} className="h-12 w-full rounded-full">{habit ? 'Guardar cambios' : 'Guardar hábito'}</Button>
       {habit && <Button variant="ghost" className="w-full text-destructive" onClick={() => { if (window.confirm('¿Eliminar este hábito y su historial?')) { deleteHabit(habit.id); onClose(); } }}><Trash2 />Eliminar hábito</Button>}
     </div>}

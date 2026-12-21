@@ -5,8 +5,10 @@ import type { User } from '@supabase/supabase-js';
 import { useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { advanceProgress } from './habit-rules';
+import { trackEvent } from './analytics';
 import { StoreContext } from './store-context';
 
+import type { ChallengeType } from './challenges';
 import type { Mood } from './moods';
 export { MOODS, type Mood } from './moods';
 
@@ -31,7 +33,7 @@ export type Habit = {
 };
 
 export type Friend = { id: string; name: string; avatar: string; streak: number; status: "friend" | "pending" };
-export type Wager = { id: string; friend: string; goal: number; prize: string };
+export type Wager = { id: string; friend: string; goal: number; prize: string; type?: ChallengeType; days?: number };
 
 export type State = {
   name: string;
@@ -228,10 +230,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const goal = h.goal ?? 1;
       const current = h.completions.includes(d) ? goal : (h.progress?.[d] ?? 0);
       const progress = advanceProgress(current, goal);
+      if (progress >= goal && !h.completions.includes(d)) trackEvent("habit_completed");
       return { ...h, progress: { ...h.progress, [d]: progress }, completions: progress >= goal ? [...h.completions.filter(x => x !== d), d] : h.completions.filter(x => x !== d) };
     }),
     toggleMicro: (id, d) => upHabit(id, (h) => { const u = h.useMicro ?? []; return { ...h, useMicro: u.includes(d) ? u.filter((x) => x !== d) : [...u, d] }; }),
-    addHabit: (h) => setS((o) => ({ ...o, habits: [...o.habits, h] })),
+    addHabit: (h) => { trackEvent("habit_created"); setS((o) => ({ ...o, habits: [...o.habits, h] })); },
     updateHabit: (h) => upHabit(h.id, () => h),
     deleteHabit: (id) => setS(o => ({ ...o, habits: o.habits.filter(h => h.id !== id) })),
   };

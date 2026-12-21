@@ -1,0 +1,26 @@
+{
+  "name": "AlmaDiaria",
+  "short_name": "AlmaDiaria",
+  "description": "Tus hábitos del día, adaptados a cómo te sientes.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fbf5ee",
+  "theme_color": "#fbf5ee",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
