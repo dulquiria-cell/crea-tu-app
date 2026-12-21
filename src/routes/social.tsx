@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { Screen } from "@/components/app/BottomNav";
 import { QrScanner } from "@/components/app/QrScanner";
 import { overallStreak, useStore } from "@/lib/store";
+import { supabase } from "@/integrations/supabase/client";
+import { colorValue } from "@/lib/personalization";
 import { CHALLENGE_MODES, challengeProgress, describeChallenge, type ChallengeType } from "@/lib/challenges";
 import { buildFriendInviteUrl, getLocalFriendId, inviteToFriend, parseFriendInvite } from "@/lib/friend-invite";
 
@@ -35,7 +37,7 @@ const CONFETTI = [
 ];
 
 function Social() {
-  const { friends, wagers, set, habits, name, avatar, user, hydrated } = useStore();
+  const { friends, wagers, set, habits, name, avatar, avatarBg, user, hydrated } = useStore();
   const [sheet, setSheet] = useState<null | "qr" | "scan" | "wager">(null);
   const [winnerModal, setWinnerModal] = useState<{ winnerName: string; prize: string } | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -136,6 +138,47 @@ function Social() {
       }
     }
   }, [wagers, habits, friends, name]);
+  const friendsRef = useRef(friends);
+  friendsRef.current = friends;
+
+  // Actualiza automáticamente nombre y avatar de amigos desde Supabase (si la función SQL ya existe).
+  useEffect(() => {
+    if (!hydrated || !friends.length) return;
+    const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const refreshFriends = async () => {
+      const current = friendsRef.current;
+      const ids = current.map((f) => f.id).filter((id) => uuidRe.test(id));
+      if (!ids.length) return;
+      const { data, error } = await (supabase.rpc as unknown as (
+        fn: string,
+        args: { friend_ids: string[] },
+      ) => Promise<{ data: { id: string; display_name: string; avatar: string }[] | null; error: unknown }>)(
+        "get_friend_profiles",
+        { friend_ids: ids },
+      );
+      if (error || !data?.length) return;
+      const byId = new Map(data.map((row) => [row.id, row]));
+      let changed = false;
+      const updated = current.map((f) => {
+        const live = byId.get(f.id);
+        if (!live) return f;
+        const nextName = live.display_name?.trim() || f.name;
+        const nextAvatar = live.avatar?.trim() || f.avatar;
+        if (nextName === f.name && nextAvatar === f.avatar) return f;
+        changed = true;
+        return { ...f, name: nextName, avatar: nextAvatar };
+      });
+      if (changed) set({ friends: updated });
+    };
+    void refreshFriends();
+    const timer = window.setInterval(() => { void refreshFriends(); }, 15000);
+    window.addEventListener("focus", refreshFriends);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshFriends);
+    };
+  }, [hydrated, friends.length, set]);
+
   const accepted = friends.filter((f) => f.status === "friend");
   const pending = friends.filter((f) => f.status === "pending");
   const respond = (id: string, ok: boolean) => set({ friends: ok ? friends.map((f) => (f.id === id ? { ...f, status: "friend" } : f)) : friends.filter((f) => f.id !== id) });
@@ -168,7 +211,12 @@ function Social() {
         {ranked.map((f, i) => (
           <div key={f.id} className="card-soft flex items-center gap-3 p-3">
             <span className="w-5 text-center font-display text-muted-foreground">{i + 1}</span>
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-muted text-2xl">{f.avatar}</span>
+            <span
+              className={`flex h-11 w-11 items-center justify-center rounded-full text-2xl ${f.id === "me" && avatarBg ? "" : "bg-muted"}`}
+              style={f.id === "me" && avatarBg ? { background: colorValue(avatarBg) } : undefined}
+            >
+              {f.avatar}
+            </span>
             <p className="flex-1 font-bold">{f.name}</p>
             <span className="font-display text-lg">🔥 {f.streak}</span>
             {f.id !== "me" && <button aria-label={`Animar a ${f.name}`} onClick={() => toast(`Enviaste un empujoncito a ${f.name} 💌`)} className="rounded-full bg-accent p-2 text-accent-foreground"><Hand className="h-4 w-4" /></button>}

@@ -38,6 +38,7 @@ export type Wager = { id: string; friend: string; goal: number; prize: string; t
 export type State = {
   name: string;
   avatar: string;
+  avatarBg?: string;
   moods: Record<string, Mood>;
   habits: Habit[];
   friends: Friend[];
@@ -124,14 +125,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const ticket = ++generation;
       if (!u) { guest(); return; }
       if (owner.current === u.id && loaded.current) { setUser(u); return; }
+      const meta = u.user_metadata as Record<string, unknown> | undefined;
+      const providerName =
+        (typeof meta?.["full_name"] === "string" && meta["full_name"].trim()) ||
+        (typeof meta?.["name"] === "string" && meta["name"].trim()) ||
+        (typeof meta?.["display_name"] === "string" && meta["display_name"].trim()) ||
+        "";
       owner.current = u.id; loaded.current = false; setUser(u); setH(false); setAuthReady(true); setSyncStatus('loading');
-      setS({ ...makeInitial(), name: 'Mi espacio', avatar: '🌱', habits: [], moods: {}, friends: [], wagers: [] });
+      setS({ ...makeInitial(), name: providerName, avatar: '🌱', habits: [], moods: {}, friends: [], wagers: [] });
       const { data, error } = await supabase.from('profiles').select('*').eq('id', u.id).single();
       if (!active || ticket !== generation) return;
       if (error) { setSyncStatus('error'); setSyncError('No pudimos cargar tus datos. Vuelve a intentarlo.'); return; }
-      const empty = { ...makeInitial(), name: data.display_name || 'Mi espacio', avatar: data.avatar, habits: [], moods: {}, friends: [], wagers: [] };
-      const next = data.app_state ? { ...empty, ...(data.app_state as unknown as State) } : empty;
-      revision.current = data.revision; saved.current = JSON.stringify(next); latest.current = next;
+      const dbName = data.display_name && data.display_name !== 'Mi espacio' ? data.display_name : '';
+      const empty = { ...makeInitial(), name: dbName || providerName, avatar: data.avatar, habits: [], moods: {}, friends: [], wagers: [] };
+      const rawState = data.app_state ? (data.app_state as unknown as State) : null;
+      const merged = rawState ? { ...empty, ...rawState } : empty;
+      const next = (!merged.name.trim() || merged.name === 'Mi espacio') && providerName ? { ...merged, name: providerName } : merged;
+      revision.current = data.revision; saved.current = rawState && next.name === merged.name ? JSON.stringify(next) : ''; latest.current = next;
       setS(next); loaded.current = true; setH(true); setSyncError(''); setSyncStatus('saved');
     };
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {

@@ -29,7 +29,7 @@ export const Route = createFileRoute("/")({
 const WD = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 
 function Home() {
-  const { habits, moods, today, name, user, avatar, view, set, toggle, hydrated, syncStatus, syncError, retrySync, companion, companionName } = useStore();
+  const { habits, moods, today, name, user, avatar, avatarBg, view, set, toggle, hydrated, syncStatus, syncError, retrySync, companion, companionName } = useStore();
   const stage = companionStage(Math.max(0, ...habits.map(habitStreak)));
   const [sel, setSel] = useState(() => new Date());
   const [open, setOpen] = useState(false);
@@ -42,7 +42,7 @@ function Home() {
   const done = list.filter((h) => h.completions.includes(key)).length;
 
   return (
-    <Screen title={key === today ? "Hoy" : sel.toLocaleDateString("es", { weekday: "long", day: "numeric" })} subtitle={name.trim() ? `Hola, ${name.trim()}` : "Hola"} action={<Button asChild variant="ghost" className="h-11 rounded-full bg-card"><Link to={user ? '/settings' : '/auth'} aria-label={user ? 'Mi cuenta' : 'Iniciar sesión'}>{user ? avatar : 'Entrar'}</Link></Button>}>
+    <Screen title={key === today ? "Hoy" : sel.toLocaleDateString("es", { weekday: "long", day: "numeric" })} subtitle={name.trim() ? `Hola, ${name.trim()}` : "Hola"} action={<Button asChild variant="ghost" className={`h-11 rounded-full ${user && avatarBg ? 'w-11 p-0 text-xl' : 'bg-card'}`} style={user && avatarBg ? { background: colorValue(avatarBg) } : undefined}><Link to={user ? '/settings' : '/auth'} aria-label={user ? 'Mi cuenta' : 'Iniciar sesión'}>{user ? avatar : 'Entrar'}</Link></Button>}>
       {syncStatus === 'loading' && <p role="status" className="mb-4 text-sm">Recuperando tu espacio…</p>}
       {syncError && <div className="mb-4"><p role="alert" className="text-sm text-destructive">{syncError}</p><Button variant="outline" onClick={retrySync}>Reintentar</Button></div>}
       <div className="mb-4 flex items-center justify-between gap-4"><div><h2 className="text-xl">Cada paso cuenta</h2><p className="mt-1 text-sm text-muted-foreground">{done === list.length && list.length ? '¡Lo hiciste! Celebra tu día.' : 'A tu ritmo, sin prisa.'}</p>{mood && <span className="mt-2 inline-flex items-center gap-2 text-xs font-bold"><span className="mini-mood"><MoodFace id={mood.id} cls={mood.cls} /></span>{mood.label}</span>}</div><figure className="shrink-0 text-center"><img src={companionImage(companion, stage)} alt={`${companionName}, tu compañero`} width={112} height={112} className="h-28 w-28 object-contain object-bottom" />{companionName.trim() && <figcaption className="relative z-10 -mt-2.5 text-[11px] font-bold text-muted-foreground">{companionName}</figcaption>}</figure></div>
