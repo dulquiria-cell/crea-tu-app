@@ -20,7 +20,7 @@ export function MoodCheckin() {
     return () => window.clearTimeout(t);
   }, [shownQuote]);
 
-  if (!hydrated || (moods[today] && !shownQuote) || dismissed || path === '/auth' || path === '/reset-password') return null;
+  if (!hydrated || (moods[today] && !shownQuote) || dismissed || path === '/auth' || path === '/reset-password' || path === '/privacidad') return null;
 
   if (shownQuote) {
     return (

@@ -132,7 +132,7 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const pathname = useLocation({ select: l => l.pathname });
-  const accountPage = pathname === "/auth" || pathname === "/reset-password";
+  const accountPage = pathname === "/auth" || pathname === "/reset-password" || pathname === "/privacidad";
 
   useEffect(() => {
     initAnalytics();
