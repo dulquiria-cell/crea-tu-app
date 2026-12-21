@@ -4,7 +4,6 @@ import { Mail, ArrowLeft, Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { supabase } from '@/integrations/supabase/client';
-import { lovable } from '@/integrations/lovable';
 import { useStore } from '@/lib/store';
 import { GoogleMark } from '@/components/app/GoogleMark';
 
@@ -47,7 +46,6 @@ function Auth() {
     </form>
     <Button variant="link" className="my-3 w-full" onClick={() => { setMode(mode === 'forgot' ? 'login' : 'forgot'); setNotice(''); setError(''); }}>{mode === 'forgot' ? 'Volver a iniciar sesión' : 'Olvidé mi contraseña'}</Button>
     <div className="mb-4 flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />o<span className="h-px flex-1 bg-border" /></div>
-    <Button type="button" variant="outline" disabled={busy} className="google-button mb-3 h-12 w-full rounded-xl" onClick={async () => { setError(''); setBusy(true); try { const result = await lovable.auth.signInWithOAuth('google', { redirect_uri: window.location.origin }); if (result.error) setError(result.error.message); } catch { setError('No pudimos conectar con Google. Inténtalo de nuevo.'); } finally { setBusy(false); } }}><GoogleMark />Continuar con Google</Button>
-    <Button type="button" disabled={busy} className="apple-button h-12 w-full rounded-xl" onClick={async () => { setError(''); setBusy(true); try { const result = await lovable.auth.signInWithOAuth('apple', { redirect_uri: window.location.origin }); if (result.error) setError(result.error.message); } catch { setError('No pudimos conectar con Apple. Inténtalo de nuevo.'); } finally { setBusy(false); } }}>Continue with Apple</Button>
+    <Button type="button" variant="outline" disabled={busy} className="google-button h-12 w-full rounded-xl" onClick={async () => { setError(''); setBusy(true); try { const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } }); if (error) { setError(error.message); setBusy(false); } } catch { setError('No pudimos conectar con Google. Inténtalo de nuevo.'); setBusy(false); } }}><GoogleMark />Continuar con Google</Button>
   </main>;
 }
