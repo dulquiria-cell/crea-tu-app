@@ -57,27 +57,14 @@ export const dateKey = (d: Date) => {
   return z.toISOString().slice(0, 10);
 };
 const today = () => dateKey(new Date());
-const daysAgo = (n: number) => dateKey(new Date(Date.now() - n * 86400000));
-const seedDone = (pct: number) => Array.from({ length: 40 }, (_, i) => i + 1).filter((i) => (i * 7919) % 100 < pct).map(daysAgo);
 
-const ALL = [0, 1, 2, 3, 4, 5, 6];
 export const makeInitial = (): State => ({
-  name: "David",
-  avatar: "🦊",
-  moods: { [daysAgo(1)]: "good", [daysAgo(2)]: "neutral", [daysAgo(3)]: "excellent", [daysAgo(4)]: "bad", [daysAgo(5)]: "good", [daysAgo(6)]: "neutral" },
-  habits: [
-    { id: "h1", name: "Beber agua al despertar", icon: "💧", purpose: "Empezar el día con energía", color: "#9ad1d4", time: "07:00", period: "morning", days: ALL, reminder: true, health: false, completions: seedDone(80), micro: "Un sorbo de agua" },
-    { id: "h2", name: "Meditar 10 minutos", icon: "🧘", purpose: "Calmar mi mente", color: "#c3b1e1", time: "08:00", period: "morning", days: ALL, reminder: true, health: true, completions: seedDone(60), micro: "3 respiraciones profundas" },
-    { id: "h3", name: "Limpiar mi cuarto", icon: "🧹", purpose: "Un espacio claro, una mente clara", color: "#ffb7a5", time: "18:30", period: "evening", days: [1, 3, 5], reminder: false, health: false, completions: seedDone(45), micro: "Solo tender la cama" },
-    { id: "h4", name: "Leer", icon: "📚", purpose: "Seguir aprendiendo", color: "#f6d186", time: null, period: "anytime", days: ALL, reminder: false, health: false, completions: seedDone(55), micro: "Leer una página" },
-  ],
-  friends: [
-    { id: "f1", name: "Sofía", avatar: "🐼", streak: 23, status: "friend" },
-    { id: "f2", name: "Mateo", avatar: "🐯", streak: 8, status: "friend" },
-    { id: "f3", name: "Lucía", avatar: "🐰", streak: 41, status: "friend" },
-    { id: "f4", name: "Diego", avatar: "🐸", streak: 0, status: "pending" },
-  ],
-  wagers: [{ id: "w1", friend: "Mateo", goal: 10, prize: "Una Coca-Cola" }],
+  name: "",
+  avatar: "🌱",
+  moods: {},
+  habits: [],
+  friends: [],
+  wagers: [],
   quote: "Pequeños pasos cada día construyen grandes cambios.",
   dark: false,
   accent: "coral",

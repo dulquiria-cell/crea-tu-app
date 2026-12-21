@@ -41,7 +41,7 @@ function Social() {
 
   useEffect(() => {
     for (const x of wagers) {
-      const p = challengeProgress(x, habits, friends, name);
+      const p = challengeProgress(x, habits, friends, name.trim());
       if (p.finished && !celebratedRef.current.has(x.id)) {
         celebratedRef.current.add(x.id);
         setWinnerModal({ winnerName: p.winnerName, prize: x.prize });
@@ -52,7 +52,7 @@ function Social() {
   const accepted = friends.filter((f) => f.status === "friend");
   const pending = friends.filter((f) => f.status === "pending");
   const respond = (id: string, ok: boolean) => set({ friends: ok ? friends.map((f) => (f.id === id ? { ...f, status: "friend" } : f)) : friends.filter((f) => f.id !== id) });
-  const ranked = [...accepted, { id: "me", name: `${name} (tú)`, avatar, streak: overallStreak(habits), status: "friend" as const }].sort((a, b) => b.streak - a.streak);
+  const ranked = [...accepted, { id: "me", name: name.trim() ? `${name.trim()} (tú)` : "Tú", avatar, streak: overallStreak(habits), status: "friend" as const }].sort((a, b) => b.streak - a.streak);
 
   return (
     <Screen title="Amigos" subtitle="Juntos es más fácil">
@@ -91,9 +91,14 @@ function Social() {
 
       <div className="mb-2 flex items-center justify-between">
         <h2 className="font-bold">Retos amistosos</h2>
-        <button onClick={() => { setW({ friend: accepted[0]?.name ?? "", type: "streak", days: 10, prize: "" }); setSheet("wager"); }} className="text-sm font-bold text-primary">+ Nuevo</button>
+        <button disabled={!accepted.length} onClick={() => { setW({ friend: accepted[0]?.name ?? "", type: "streak", days: 10, prize: "" }); setSheet("wager"); }} className="text-sm font-bold text-primary disabled:opacity-40">+ Nuevo</button>
       </div>
       <div className="space-y-2.5">
+        {wagers.length === 0 && (
+          <p className="card-soft p-5 text-center text-sm text-muted-foreground">
+            {accepted.length ? "Aún no tienes retos activos. Crea el primero con + Nuevo." : "Agrega un amigo primero para crear retos amistosos."}
+          </p>
+        )}
         {wagers.map((x) => {
           const p = challengeProgress(x, habits, friends, name);
           const isOpen = expandedId === x.id;
@@ -230,7 +235,7 @@ function Social() {
                 <Crown className="h-7 w-7" />
               </span>
               <h3 className="font-display text-xl leading-snug">
-                ¡Felicidades {winnerModal.winnerName}, eres el ganador del reto entre amigos!
+                {winnerModal.winnerName ? `¡Felicidades ${winnerModal.winnerName}, eres el ganador del reto entre amigos!` : "¡Felicidades, eres el ganador del reto entre amigos!"}
               </h3>
               <p className="mt-2 text-sm text-muted-foreground">Por muchos logros más!</p>
               <p className="mt-3 inline-block rounded-full bg-warm px-3.5 py-1 text-xs font-bold">Premio: {winnerModal.prize}</p>
