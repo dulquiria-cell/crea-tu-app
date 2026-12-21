@@ -215,5 +215,7 @@
   100% { transform: translateY(260px) rotate(420deg); opacity: 0; }
 }
 .confetti-piece { position: absolute; top: -10px; width: 8px; height: 12px; border-radius: 2px; animation: confetti-fall 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite; pointer-events: none; }
-html, body { overflow-x: hidden; max-width: 100%; }
+html, body { overflow-x: clip; max-width: 100%; overscroll-behavior-x: none; touch-action: pan-y; }
+input[type="time"] { box-sizing: border-box; min-width: 0; max-width: 100%; -webkit-appearance: none; appearance: none; }
+input[type="time"]::-webkit-date-and-time-value { text-align: left; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
