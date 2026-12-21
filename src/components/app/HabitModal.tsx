@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { ColorPicker } from './ColorPicker';
 import { dateKey, useStore, type Habit } from '@/lib/store';
-import { getNotificationPermission, requestNotificationPermission, type ReminderPermissionState } from '@/lib/notifications';
+import { getNotificationPermission, requestNotificationPermission, subscribeToPush, type ReminderPermissionState } from '@/lib/notifications';
 import { CATEGORIES, ICONS, colorValue } from '@/lib/personalization';
 import { pickEmoji } from '@/lib/companions';
 import { validHabit } from '@/lib/habit-rules';
@@ -14,7 +14,7 @@ import { validHabit } from '@/lib/habit-rules';
 const DAYS = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
 const IDEAS = [{ title: 'Saludable', icon: '🥑', color: 'pistachio', category: 'Salud' }, { title: 'Mini hábitos', icon: '🌱', color: 'lemon', category: 'Populares' }, { title: 'Positivo', icon: '🌈', color: 'blush', category: 'Estilo de vida' }, { title: 'Mente tranquila', icon: '🧘', color: 'ice', category: 'Tiempo' }] as const;
 export function HabitModal({ onClose, habit }: { onClose: () => void; habit?: Habit }) {
-  const { addHabit, updateHabit, deleteHabit } = useStore();
+  const { addHabit, updateHabit, deleteHabit, user } = useStore();
   const [step, setStep] = useState<'pick' | 'form'>(habit ? 'form' : 'pick');
   const [category, setCategory] = useState<keyof typeof CATEGORIES>('Populares');
   const [search, setSearch] = useState('');
@@ -159,7 +159,8 @@ export function HabitModal({ onClose, habit }: { onClose: () => void; habit?: Ha
               const perm = await requestNotificationPermission();
               setNotifPerm(perm);
               if (perm === 'granted') {
-                toast.success('Notificaciones activadas 🔔');
+                const synced = await subscribeToPush(user?.id);
+                toast.success(synced ? 'Notificaciones activadas en tu teléfono 🔔' : 'Notificaciones activadas 🔔');
               } else if (perm === 'denied') {
                 toast.error('Permiso bloqueado. Actívalo en los ajustes de tu navegador.');
               } else if (perm === 'unsupported') {

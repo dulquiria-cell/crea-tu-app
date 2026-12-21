@@ -1,4 +1,4 @@
-const CACHE = "almadiaria-pwa-v1";
+const CACHE = "almadiaria-pwa-v2";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -24,4 +24,46 @@ self.addEventListener("fetch", (event) => {
       fetch(request).catch(() => caches.match("/") || Response.error())
     );
   }
+});
+
+// Recibe notificaciones Web Push incluso con la app cerrada o pantalla bloqueada.
+self.addEventListener("push", (event) => {
+  let payload = {
+    title: "AlmaDiaria",
+    body: "Es momento de cuidar tu hábito 🌱",
+    url: "/",
+    tag: "almadiaria-reminder",
+  };
+  try {
+    if (event.data) {
+      const parsed = event.data.json();
+      payload = { ...payload, ...parsed };
+    }
+  } catch {
+    if (event.data) payload.body = event.data.text();
+  }
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
+      tag: payload.tag,
+      data: { url: payload.url || "/" },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || "/";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ("focus" in client) {
+          return client.focus();
+        }
+      }
+      return self.clients.openWindow(targetUrl);
+    })
+  );
 });
