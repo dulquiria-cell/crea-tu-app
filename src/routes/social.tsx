@@ -1,10 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
-import { QrCode, ScanLine, Hand, Handshake, X, Crown, Gift } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import QRCode from "qrcode";
+import { QrCode, ScanLine, Hand, Handshake, X, Crown, Gift, Copy, Share2, Link2 } from "lucide-react";
 import { toast } from "sonner";
 import { Screen } from "@/components/app/BottomNav";
+import { QrScanner } from "@/components/app/QrScanner";
 import { overallStreak, useStore } from "@/lib/store";
 import { CHALLENGE_MODES, challengeProgress, describeChallenge, type ChallengeType } from "@/lib/challenges";
+import { buildFriendInviteUrl, getLocalFriendId, inviteToFriend, parseFriendInvite } from "@/lib/friend-invite";
 
 export const Route = createFileRoute("/social")({
   head: () => ({ meta: [
@@ -32,12 +35,96 @@ const CONFETTI = [
 ];
 
 function Social() {
-  const { friends, wagers, set, habits, name, avatar } = useStore();
+  const { friends, wagers, set, habits, name, avatar, user, hydrated } = useStore();
   const [sheet, setSheet] = useState<null | "qr" | "scan" | "wager">(null);
   const [winnerModal, setWinnerModal] = useState<{ winnerName: string; prize: string } | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<string>("");
+  const [pasteLink, setPasteLink] = useState("");
   const celebratedRef = useRef<Set<string>>(new Set());
+  const handledUrlRef = useRef(false);
   const [w, setW] = useState<{ friend: string; type: ChallengeType; days: number; prize: string }>({ friend: "", type: "streak", days: 10, prize: "" });
+
+  const myStreak = overallStreak(habits);
+  const myId = useMemo(() => getLocalFriendId(user?.id), [user?.id]);
+  const inviteUrl = useMemo(() => {
+    const origin = typeof window !== "undefined" ? window.location.origin : "https://almadiaria.almadiaria-app.workers.dev";
+    return buildFriendInviteUrl(origin, {
+      id: myId,
+      name: name.trim() || "Amigo",
+      avatar,
+      streak: myStreak,
+    });
+  }, [myId, name, avatar, myStreak]);
+
+  useEffect(() => {
+    if (sheet !== "qr") return;
+    let active = true;
+    QRCode.toDataURL(inviteUrl, { width: 260, margin: 1, color: { dark: "#1f1c24", light: "#ffffff" } })
+      .then((url) => { if (active) setQrDataUrl(url); })
+      .catch(() => { if (active) setQrDataUrl(""); });
+    return () => { active = false; };
+  }, [sheet, inviteUrl]);
+
+  const addFromRaw = useCallback((raw: string) => {
+    const invite = parseFriendInvite(raw);
+    if (!invite) {
+      toast.error("Ese código o enlace no es de AlmaDiaria.");
+      return false;
+    }
+    if (invite.id === myId) {
+      toast("Ese es tu propio perfil 😊");
+      return false;
+    }
+    if (friends.some((f) => f.id === invite.id)) {
+      toast(`${invite.name} ya está en tu lista de amigos.`);
+      setSheet(null);
+      return true;
+    }
+    set({ friends: [...friends, inviteToFriend(invite)] });
+    setSheet(null);
+    setPasteLink("");
+    toast.success(`Nueva solicitud de ${invite.name} ${invite.avatar}`);
+    return true;
+  }, [friends, myId, set]);
+
+  useEffect(() => {
+    if (!hydrated || handledUrlRef.current || typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const addParam = params.get("add");
+    if (!addParam) return;
+    handledUrlRef.current = true;
+    addFromRaw(window.location.href);
+    params.delete("add");
+    const nextSearch = params.toString();
+    const cleanUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`;
+    window.history.replaceState({}, "", cleanUrl);
+  }, [hydrated, addFromRaw]);
+
+  const copyInvite = async () => {
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      toast.success("Enlace copiado para compartir");
+    } catch {
+      toast.error("No pudimos copiar el enlace. Mantén presionado para copiarlo.");
+    }
+  };
+
+  const shareInvite = async () => {
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({
+          title: "Agrégate en AlmaDiaria",
+          text: `${name.trim() || "Te invito"} a compartir rachas y retos amistosos en AlmaDiaria 🌱`,
+          url: inviteUrl,
+        });
+        return;
+      } catch (e) {
+        if (e instanceof Error && e.name === "AbortError") return;
+      }
+    }
+    await copyInvite();
+  };
 
   useEffect(() => {
     for (const x of wagers) {
@@ -165,21 +252,56 @@ function Social() {
           <div className="w-full max-w-md rounded-t-[2rem] bg-background p-6 pb-10 animate-in slide-in-from-bottom" onClick={(e) => e.stopPropagation()}>
             {sheet === "qr" && (
               <div className="text-center">
-                <h3 className="mb-4 text-xl font-semibold">Mi código</h3>
-                <div className="mx-auto grid h-52 w-52 grid-cols-11 gap-0.5 rounded-3xl bg-card p-4">
-                  {Array.from({ length: 121 }).map((_, i) => <span key={i} className={(i * 37 + (i % 7) * 13) % 3 ? "bg-foreground" : ""} />)}
+                <h3 className="mb-1 text-xl font-semibold">Mi código</h3>
+                <p className="mb-4 text-xs text-muted-foreground">Solo comparte tu nombre, avatar y racha actual.</p>
+                <div className="mx-auto flex h-56 w-56 items-center justify-center rounded-3xl bg-white p-3 shadow-sm">
+                  {qrDataUrl ? (
+                    <img src={qrDataUrl} alt="Tu código QR de AlmaDiaria" className="h-full w-full rounded-xl object-contain" />
+                  ) : (
+                    <p className="text-xs text-muted-foreground">Generando código…</p>
+                  )}
                 </div>
-                <p className="mt-3 text-sm text-muted-foreground">Pide a tus amigos que lo escaneen</p>
+                <p className="mt-3 text-sm text-muted-foreground">Pide a tus amigos que lo escaneen o envíales tu enlace</p>
+                <div className="mt-4 grid grid-cols-2 gap-2.5">
+                  <button type="button" onClick={shareInvite} className="flex items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground">
+                    <Share2 className="h-4 w-4" /> Compartir
+                  </button>
+                  <button type="button" onClick={copyInvite} className="flex items-center justify-center gap-2 rounded-full bg-muted px-4 py-2.5 text-sm font-bold text-foreground">
+                    <Copy className="h-4 w-4" /> Copiar enlace
+                  </button>
+                </div>
               </div>
             )}
             {sheet === "scan" && (
               <div className="text-center">
                 <h3 className="mb-4 text-xl font-semibold">Escanear código</h3>
-                <div className="relative mx-auto h-56 w-56 overflow-hidden rounded-3xl bg-foreground/90">
-                  <div className="absolute inset-6 rounded-2xl border-4 border-primary" />
-                  <div className="absolute inset-x-6 top-1/2 h-0.5 animate-pulse bg-primary" />
-                </div>
-                <button onClick={() => { set({ friends: [...friends, { id: crypto.randomUUID(), name: "Valeria", avatar: "🦄", streak: 5, status: "pending" }] }); setSheet(null); toast("Nueva solicitud de Valeria"); }} className="mt-4 rounded-full bg-primary px-5 py-2.5 font-bold text-primary-foreground">Simular escaneo</button>
+                <QrScanner onScan={(val) => { addFromRaw(val); }} />
+                <p className="mt-3 text-xs text-muted-foreground">Apunta la cámara al código QR de tu amigo</p>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    addFromRaw(pasteLink);
+                  }}
+                  className="mt-4 flex items-center gap-2"
+                >
+                  <div className="relative flex-1">
+                    <Link2 className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                    <input
+                      value={pasteLink}
+                      onChange={(e) => setPasteLink(e.target.value)}
+                      placeholder="O pega el enlace de tu amigo"
+                      aria-label="Enlace de invitación de tu amigo"
+                      className="h-10 w-full rounded-full bg-muted pl-9 pr-3 text-sm outline-none"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={!pasteLink.trim()}
+                    className="h-10 rounded-full bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-40"
+                  >
+                    Agregar
+                  </button>
+                </form>
               </div>
             )}
             {sheet === "wager" && (
