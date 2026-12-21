@@ -21,6 +21,7 @@ export type Habit = {
   time: string | null; // "HH:MM" or null = anytime
   period: "morning" | "afternoon" | "evening" | "anytime";
   days: number[]; // 0-6, Sunday=0
+  endDate?: string | null; // ISO "YYYY-MM-DD" optional final day
   reminder: boolean;
   health: boolean;
   micro?: string;
@@ -256,7 +257,10 @@ export const useStore = () => {
   return c;
 };
 
-export const habitsFor = (habits: Habit[], d: Date) => habits.filter((h) => h.days.includes(d.getDay()));
+export const habitsFor = (habits: Habit[], d: Date) => {
+  const k = dateKey(d);
+  return habits.filter((h) => h.days.includes(d.getDay()) && (!h.endDate || k <= h.endDate));
+};
 export function dayRatio(habits: Habit[], d: Date) {
   const hs = habitsFor(habits, d);
   if (!hs.length) return 0;

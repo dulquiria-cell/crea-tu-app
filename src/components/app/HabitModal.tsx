@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react';
-import { X, ChevronLeft, Plus, Search, Trash2 } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, Plus, Search, Trash2, CalendarDays } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { ColorPicker } from './ColorPicker';
-import { useStore, type Habit } from '@/lib/store';
+import { dateKey, useStore, type Habit } from '@/lib/store';
 import { CATEGORIES, ICONS, colorValue } from '@/lib/personalization';
 import { pickEmoji } from '@/lib/companions';
 import { validHabit } from '@/lib/habit-rules';
@@ -18,7 +18,11 @@ export function HabitModal({ onClose, habit }: { onClose: () => void; habit?: Ha
   const [category, setCategory] = useState<keyof typeof CATEGORIES>('Populares');
   const [search, setSearch] = useState('');
   const [customEmojiOpen, setCustomEmojiOpen] = useState(false);
-  const [f, setF] = useState({ name: habit?.name ?? '', icon: habit?.icon ?? '💧', purpose: habit?.purpose ?? '', micro: habit?.micro ?? '', color: habit?.color ?? 'ice', period: habit?.period ?? 'morning', time: habit?.time ?? '07:00', days: habit?.days ?? [0,1,2,3,4,5,6], reminder: habit?.reminder ?? false, health: habit?.health ?? false, goal: habit?.goal ?? 1, unit: habit?.unit ?? 'veces', kind: habit?.kind ?? 'build' });
+  const [calMonth, setCalMonth] = useState(() => {
+    const base = habit?.endDate ? new Date(`${habit.endDate}T12:00:00`) : new Date();
+    return new Date(base.getFullYear(), base.getMonth(), 1);
+  });
+  const [f, setF] = useState({ name: habit?.name ?? '', icon: habit?.icon ?? '💧', purpose: habit?.purpose ?? '', micro: habit?.micro ?? '', color: habit?.color ?? 'ice', period: habit?.period ?? 'morning', time: habit?.time ?? '07:00', days: habit?.days ?? [0,1,2,3,4,5,6], endDate: habit?.endDate ?? null as string | null, reminder: habit?.reminder ?? false, health: habit?.health ?? false, goal: habit?.goal ?? 1, unit: habit?.unit ?? 'veces', kind: habit?.kind ?? 'build' });
   const up = (p: Partial<typeof f>) => setF(o => ({ ...o, ...p }));
   const templates = (search ? Object.values(CATEGORIES).flat() : CATEGORIES[category]).filter(h => h[0].toLowerCase().includes(search.toLowerCase()));
   const save = () => {
@@ -81,7 +85,67 @@ export function HabitModal({ onClose, habit }: { onClose: () => void; habit?: Ha
       <Section title="Tipo de hábito"><div className="grid grid-cols-2 gap-2"><Button variant={f.kind === 'build' ? 'default' : 'secondary'} onClick={() => up({ kind: 'build' })}>Cultivar 🌱</Button><Button variant={f.kind === 'quit' ? 'default' : 'secondary'} onClick={() => up({ kind: 'quit' })}>Dejar atrás 🍃</Button></div></Section>
       <Section title="Meta diaria"><div className="grid grid-cols-[100px_1fr] gap-3"><Input aria-label="Cantidad de la meta" type="number" min={1} max={999} value={f.goal} onChange={e => up({ goal: Number(e.target.value) })} /><select aria-label="Unidad de la meta" className="rounded-lg border bg-background px-3" value={f.unit} onChange={e => up({ unit: e.target.value })}>{['veces','vasos','minutos','páginas','pasos','sesiones'].map(u => <option key={u}>{u}</option>)}</select></div></Section>
       <Section title="Momento del día"><div className="grid grid-cols-2 gap-2">{([['morning','☀️ Mañana'],['afternoon','🌤️ Tarde'],['evening','🌙 Noche'],['anytime','✨ Cuando sea']] as const).map(([k,l]) => <Button key={k} variant={f.period === k ? 'default' : 'secondary'} onClick={() => up({ period: k, time: k === 'morning' ? '07:00' : k === 'afternoon' ? '14:00' : '20:00' })}>{l}</Button>)}</div>{f.period !== 'anytime' && <Input aria-label="Horario" type="time" value={f.time} onChange={e => up({ time: e.target.value })} className="mt-3" />}</Section>
-      <Section title="Frecuencia"><div className="mb-3 flex gap-2"><Button size="sm" variant="secondary" onClick={() => up({ days: [0,1,2,3,4,5,6] })}>Todos los días</Button><Button size="sm" variant="secondary" onClick={() => up({ days: [1,2,3,4,5] })}>Entre semana</Button></div><div className="grid grid-cols-7 gap-1">{DAYS.map((d,i) => <Button key={d} aria-label={d} aria-pressed={f.days.includes(i)} variant={f.days.includes(i) ? 'default' : 'secondary'} className="h-10 w-full rounded-full px-0 text-[11px]" onClick={() => up({ days: f.days.includes(i) ? f.days.filter(x => x !== i) : [...f.days,i] })}>{d}</Button>)}</div></Section>
+      <Section title="Frecuencia">
+        <div className="mb-3 flex gap-2"><Button size="sm" variant="secondary" onClick={() => up({ days: [0,1,2,3,4,5,6] })}>Todos los días</Button><Button size="sm" variant="secondary" onClick={() => up({ days: [1,2,3,4,5] })}>Entre semana</Button></div>
+        <div className="grid grid-cols-7 gap-1">{DAYS.map((d,i) => <Button key={d} aria-label={d} aria-pressed={f.days.includes(i)} variant={f.days.includes(i) ? 'default' : 'secondary'} className="h-10 w-full rounded-full px-0 text-[11px]" onClick={() => up({ days: f.days.includes(i) ? f.days.filter(x => x !== i) : [...f.days,i] })}>{d}</Button>)}</div>
+        <div className="mt-4">
+          <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-muted-foreground"><CalendarDays className="h-3.5 w-3.5" />Terminar en…</p>
+          <div className="grid grid-cols-2 gap-2">
+            <Button type="button" size="sm" variant={!f.endDate ? 'default' : 'secondary'} onClick={() => up({ endDate: null })}>Nunca</Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={f.endDate ? 'default' : 'secondary'}
+              onClick={() => {
+                if (!f.endDate) {
+                  const def = new Date();
+                  def.setDate(def.getDate() + 30);
+                  up({ endDate: dateKey(def) });
+                  setCalMonth(new Date(def.getFullYear(), def.getMonth(), 1));
+                }
+              }}
+            >
+              {f.endDate ? new Date(`${f.endDate}T12:00:00`).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Elegir fecha'}
+            </Button>
+          </div>
+          {f.endDate && (() => {
+            const dim = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 0).getDate();
+            const firstDay = calMonth.getDay();
+            const todayKey = dateKey(new Date());
+            return (
+              <div className="mt-3 rounded-2xl border bg-card p-3">
+                <div className="mb-2 flex items-center justify-between">
+                  <Button type="button" variant="ghost" size="icon" className="h-8 w-8 rounded-full" aria-label="Mes anterior" onClick={() => setCalMonth(new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1))}><ChevronLeft className="h-4 w-4" /></Button>
+                  <span className="text-sm font-bold capitalize">{calMonth.toLocaleDateString('es', { month: 'long', year: 'numeric' })}</span>
+                  <Button type="button" variant="ghost" size="icon" className="h-8 w-8 rounded-full" aria-label="Mes siguiente" onClick={() => setCalMonth(new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1))}><ChevronRight className="h-4 w-4" /></Button>
+                </div>
+                <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-muted-foreground">
+                  {['D','L','M','M','J','V','S'].map((lbl, idx) => <span key={idx}>{lbl}</span>)}
+                  {Array.from({ length: firstDay }).map((_, idx) => <span key={`e-${idx}`} />)}
+                  {Array.from({ length: dim }, (_, idx) => {
+                    const dayNum = idx + 1;
+                    const k = dateKey(new Date(calMonth.getFullYear(), calMonth.getMonth(), dayNum));
+                    const selected = f.endDate === k;
+                    const isPast = k < todayKey;
+                    return (
+                      <button
+                        key={k}
+                        type="button"
+                        onClick={() => up({ endDate: k })}
+                        aria-label={`Terminar el ${k}`}
+                        aria-pressed={selected}
+                        className={`flex aspect-square items-center justify-center rounded-full text-xs font-semibold transition-colors ${selected ? 'bg-primary text-primary-foreground' : isPast ? 'text-muted-foreground/40 hover:bg-muted' : 'hover:bg-muted'}`}
+                      >
+                        {dayNum}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
+        </div>
+      </Section>
       <div className="divide-y divide-border"><label className="flex items-center justify-between py-4 font-semibold">🔔 Recordatorio<Switch checked={f.reminder} onCheckedChange={reminder => up({ reminder })} /></label><p className="pb-3 text-xs text-muted-foreground">El horario se guarda; las notificaciones todavía no se envían.</p></div>
       <Button disabled={!validHabit(f.name,f.days,f.goal)} onClick={save} className="h-12 w-full rounded-full">{habit ? 'Guardar cambios' : 'Guardar hábito'}</Button>
       {habit && <Button variant="ghost" className="w-full text-destructive" onClick={() => { if (window.confirm('¿Eliminar este hábito y su historial?')) { deleteHabit(habit.id); onClose(); } }}><Trash2 />Eliminar hábito</Button>}
