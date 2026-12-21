@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { ColorPicker } from './ColorPicker';
 import { dateKey, useStore, type Habit } from '@/lib/store';
+import { getNotificationPermission, requestNotificationPermission, type ReminderPermissionState } from '@/lib/notifications';
 import { CATEGORIES, ICONS, colorValue } from '@/lib/personalization';
 import { pickEmoji } from '@/lib/companions';
 import { validHabit } from '@/lib/habit-rules';
@@ -18,6 +19,7 @@ export function HabitModal({ onClose, habit }: { onClose: () => void; habit?: Ha
   const [category, setCategory] = useState<keyof typeof CATEGORIES>('Populares');
   const [search, setSearch] = useState('');
   const [customEmojiOpen, setCustomEmojiOpen] = useState(false);
+  const [notifPerm, setNotifPerm] = useState<ReminderPermissionState>(() => getNotificationPermission());
   const [calMonth, setCalMonth] = useState(() => {
     const base = habit?.endDate ? new Date(`${habit.endDate}T12:00:00`) : new Date();
     return new Date(base.getFullYear(), base.getMonth(), 1);
@@ -30,7 +32,7 @@ export function HabitModal({ onClose, habit }: { onClose: () => void; habit?: Ha
     const h: Habit = { ...habit, ...f, id: habit?.id ?? crypto.randomUUID(), name: f.name.trim(), time: f.period === 'anytime' ? null : f.time, completions: habit?.completions ?? [] };
     if (habit) updateHabit(h); else addHabit(h); onClose();
   };
-  return <div role="dialog" aria-modal="true" aria-label={habit ? 'Editar hábito' : 'Nuevo hábito'} className="fixed inset-0 z-50 overflow-y-auto bg-background animate-in slide-in-from-bottom duration-300"><div className="mx-auto max-w-md px-5 pb-12 pt-6">
+  return <div role="dialog" aria-modal="true" aria-label={habit ? 'Editar hábito' : 'Nuevo hábito'} className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden bg-background animate-in slide-in-from-bottom duration-300"><div className="mx-auto w-full max-w-md overflow-x-hidden px-5 pb-12 pt-6">
     <header className="mb-6 flex items-center justify-between"><Button size="icon" variant="secondary" className="rounded-full" aria-label="Volver" onClick={() => step === 'form' && !habit ? setStep('pick') : onClose()}><ChevronLeft /></Button><h2 className="text-xl">{habit ? 'Editar hábito' : 'Nuevo hábito'}</h2><Button size="icon" variant="secondary" className="rounded-full" aria-label="Cerrar" onClick={onClose}><X /></Button></header>
     {step === 'pick' ? <>
       <div className="mb-5"><h3 className="text-xl">Un poquito cada día</h3><p className="text-sm text-muted-foreground">¿Qué quieres cultivar?</p></div>
@@ -84,7 +86,7 @@ export function HabitModal({ onClose, habit }: { onClose: () => void; habit?: Ha
       <Section title="Color"><ColorPicker value={f.color} onChange={color => up({ color })} /></Section>
       <Section title="Tipo de hábito"><div className="grid grid-cols-2 gap-2"><Button variant={f.kind === 'build' ? 'default' : 'secondary'} onClick={() => up({ kind: 'build' })}>Cultivar 🌱</Button><Button variant={f.kind === 'quit' ? 'default' : 'secondary'} onClick={() => up({ kind: 'quit' })}>Dejar atrás 🍃</Button></div></Section>
       <Section title="Meta diaria"><div className="grid grid-cols-[100px_1fr] gap-3"><Input aria-label="Cantidad de la meta" type="number" min={1} max={999} value={f.goal} onChange={e => up({ goal: Number(e.target.value) })} /><select aria-label="Unidad de la meta" className="rounded-lg border bg-background px-3" value={f.unit} onChange={e => up({ unit: e.target.value })}>{['veces','vasos','minutos','páginas','pasos','sesiones'].map(u => <option key={u}>{u}</option>)}</select></div></Section>
-      <Section title="Momento del día"><div className="grid grid-cols-2 gap-2">{([['morning','☀️ Mañana'],['afternoon','🌤️ Tarde'],['evening','🌙 Noche'],['anytime','✨ Cuando sea']] as const).map(([k,l]) => <Button key={k} variant={f.period === k ? 'default' : 'secondary'} onClick={() => up({ period: k, time: k === 'morning' ? '07:00' : k === 'afternoon' ? '14:00' : '20:00' })}>{l}</Button>)}</div>{f.period !== 'anytime' && <Input aria-label="Horario" type="time" value={f.time} onChange={e => up({ time: e.target.value })} className="mt-3" />}</Section>
+      <Section title="Momento del día"><div className="grid grid-cols-2 gap-2">{([['morning','☀️ Mañana'],['afternoon','🌤️ Tarde'],['evening','🌙 Noche'],['anytime','✨ Cuando sea']] as const).map(([k,l]) => <Button key={k} variant={f.period === k ? 'default' : 'secondary'} onClick={() => up({ period: k, time: k === 'morning' ? '07:00' : k === 'afternoon' ? '14:00' : '20:00' })}>{l}</Button>)}</div>{f.period !== 'anytime' && <div className="mt-3 w-full min-w-0 overflow-hidden"><Input aria-label="Horario" type="time" value={f.time} onChange={e => up({ time: e.target.value })} className="block h-11 w-full min-w-0 max-w-full appearance-none" /></div>}</Section>
       <Section title="Frecuencia">
         <div className="mb-3 flex gap-2"><Button size="sm" variant="secondary" onClick={() => up({ days: [0,1,2,3,4,5,6] })}>Todos los días</Button><Button size="sm" variant="secondary" onClick={() => up({ days: [1,2,3,4,5] })}>Entre semana</Button></div>
         <div className="grid grid-cols-7 gap-1">{DAYS.map((d,i) => <Button key={d} aria-label={d} aria-pressed={f.days.includes(i)} variant={f.days.includes(i) ? 'default' : 'secondary'} className="h-10 w-full rounded-full px-0 text-[11px]" onClick={() => up({ days: f.days.includes(i) ? f.days.filter(x => x !== i) : [...f.days,i] })}>{d}</Button>)}</div>
@@ -146,7 +148,38 @@ export function HabitModal({ onClose, habit }: { onClose: () => void; habit?: Ha
           })()}
         </div>
       </Section>
-      <div className="divide-y divide-border"><label className="flex items-center justify-between py-4 font-semibold">🔔 Recordatorio<Switch checked={f.reminder} onCheckedChange={reminder => up({ reminder })} /></label><p className="pb-3 text-xs text-muted-foreground">El horario se guarda; las notificaciones todavía no se envían.</p></div>
+      <div className="divide-y divide-border">
+        <label className="flex items-center justify-between py-4 font-semibold">
+          🔔 Recordatorio
+          <Switch
+            checked={f.reminder}
+            onCheckedChange={async (reminder) => {
+              up({ reminder });
+              if (!reminder) return;
+              const perm = await requestNotificationPermission();
+              setNotifPerm(perm);
+              if (perm === 'granted') {
+                toast.success('Notificaciones activadas 🔔');
+              } else if (perm === 'denied') {
+                toast.error('Permiso bloqueado. Actívalo en los ajustes de tu navegador.');
+              } else if (perm === 'unsupported') {
+                toast('En iPhone, instala AlmaDiaria en tu pantalla de inicio para recibir notificaciones.');
+              }
+            }}
+          />
+        </label>
+        <p className="pb-3 text-xs text-muted-foreground">
+          {!f.reminder
+            ? 'Actívalo para recibir un aviso a la hora de tu hábito.'
+            : notifPerm === 'granted'
+              ? 'Notificaciones activadas. Te avisaremos a esta hora cuando la app esté abierta.'
+              : notifPerm === 'denied'
+                ? 'Permiso bloqueado en tu navegador. Actívalo en los ajustes de tu teléfono para recibir avisos.'
+                : notifPerm === 'unsupported'
+                  ? 'En iPhone, agrega AlmaDiaria a tu pantalla de inicio (Compartir → Agregar a inicio) para permitir notificaciones.'
+                  : 'Te pediremos permiso para enviarte avisos a esta hora.'}
+        </p>
+      </div>
       <Button disabled={!validHabit(f.name,f.days,f.goal)} onClick={save} className="h-12 w-full rounded-full">{habit ? 'Guardar cambios' : 'Guardar hábito'}</Button>
       {habit && <Button variant="ghost" className="w-full text-destructive" onClick={() => { if (window.confirm('¿Eliminar este hábito y su historial?')) { deleteHabit(habit.id); onClose(); } }}><Trash2 />Eliminar hábito</Button>}
     </div>}

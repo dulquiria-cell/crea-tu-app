@@ -6,6 +6,7 @@ import { useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { advanceProgress } from './habit-rules';
 import { trackEvent } from './analytics';
+import { checkDueReminders } from './notifications';
 import { StoreContext } from './store-context';
 
 import type { ChallengeType } from './challenges';
@@ -208,6 +209,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     window.addEventListener('focus', pull);
     return () => { clearInterval(timer); window.removeEventListener('focus', pull); };
   }, [user]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    checkDueReminders(latest.current.habits);
+    const id = window.setInterval(() => checkDueReminders(latest.current.habits), 30000);
+    return () => window.clearInterval(id);
+  }, [hydrated]);
 
   const upHabit = (id: string, fn: (h: Habit) => Habit) => setS((p) => ({ ...p, habits: p.habits.map((h) => (h.id === id ? fn(h) : h)) }));
   const value: StoreContextValue = {
