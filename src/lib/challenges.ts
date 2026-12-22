@@ -34,19 +34,36 @@ export const CHALLENGE_MODES: {
   },
 ];
 
-function recentDates(windowDays: number): Date[] {
+function recentDates(windowDays: number, startedAt?: string | null): Date[] {
   const count = Math.max(1, Math.min(50, Math.round(windowDays)));
-  return Array.from({ length: count }, (_, i) => {
+  const dates: Date[] = [];
+  for (let i = 0; i < count; i++) {
     const d = new Date();
     d.setDate(d.getDate() - i);
-    return d;
-  });
+    if (startedAt && dateKey(d) < startedAt) continue;
+    dates.push(d);
+  }
+  return dates;
+}
+
+/** Calcula la racha general contando solo desde `startedAt` cuando el reto ya fue aceptado. */
+function streakSince(habits: Habit[], startedAt?: string | null): number {
+  if (!startedAt) return overallStreak(habits);
+  let n = 0;
+  const d = new Date();
+  if (dayRatio(habits, d) < 1) d.setDate(d.getDate() - 1);
+  while (n < 400 && dateKey(d) >= startedAt && habitsFor(habits, d).length && dayRatio(habits, d) >= 1) {
+    n++;
+    d.setDate(d.getDate() - 1);
+  }
+  return n;
 }
 
 /** Calcula el puntaje actual del usuario según la modalidad del reto. */
-export function computeMyChallengeScore(type: ChallengeType, windowDays: number, habits: Habit[]): number {
-  if (type === 'streak') return overallStreak(habits);
-  const dates = recentDates(windowDays);
+export function computeMyChallengeScore(type: ChallengeType, windowDays: number, habits: Habit[], startedAt?: string | null): number {
+  if (type === 'streak') return streakSince(habits, startedAt);
+  const dates = recentDates(windowDays, startedAt);
+  if (!dates.length) return 0;
 
   if (type === 'completion_rate') {
     let scheduled = 0;
@@ -102,8 +119,12 @@ export function challengeProgress(w: Wager, habits: Habit[], friends: Friend[], 
   const type: ChallengeType = w.type ?? 'streak';
   const windowDays = w.days ?? w.goal;
   const friend = friends.find((f) => f.name === w.friend);
-  const myScore = computeMyChallengeScore(type, windowDays, habits);
-  const friendScore = computeFriendChallengeScore(type, windowDays, friend);
+  const myScore = computeMyChallengeScore(type, windowDays, habits, w.startedAt);
+  const friendScore = typeof w.opponentScore === 'number'
+    ? w.opponentScore
+    : w.startedAt
+      ? 0
+      : computeFriendChallengeScore(type, windowDays, friend);
 
   const target =
     type === 'completion_rate'
@@ -116,7 +137,7 @@ export function challengeProgress(w: Wager, habits: Habit[], friends: Friend[], 
   const friendPct = Math.min(100, Math.round((friendScore / target) * 100));
   const unit = type === 'completion_rate' ? '%' : type === 'total_completed' ? ' hábitos' : ' d';
   const leader: 'me' | 'friend' | 'tie' = myScore > friendScore ? 'me' : friendScore > myScore ? 'friend' : 'tie';
-  const finished = type === 'streak' ? myScore >= w.goal || friendScore >= w.goal : false;
+  const finished = w.status === 'pending' ? false : type === 'streak' ? myScore >= w.goal || friendScore >= w.goal : false;
   const winnerName = leader === 'me' ? myName : leader === 'friend' ? w.friend : myName;
 
   return { type, windowDays, myScore, friendScore, myPct, friendPct, unit, leader, finished, winnerName };

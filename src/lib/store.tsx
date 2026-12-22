@@ -22,6 +22,7 @@ export type Habit = {
   time: string | null; // "HH:MM" or null = anytime
   period: "morning" | "afternoon" | "evening" | "anytime";
   days: number[]; // 0-6, Sunday=0
+  createdAt?: string; // ISO "YYYY-MM-DD" day the habit was created
   endDate?: string | null; // ISO "YYYY-MM-DD" optional final day
   reminder: boolean;
   health: boolean;
@@ -35,7 +36,18 @@ export type Habit = {
 };
 
 export type Friend = { id: string; name: string; avatar: string; streak: number; status: "friend" | "pending" };
-export type Wager = { id: string; friend: string; goal: number; prize: string; type?: ChallengeType; days?: number };
+export type Wager = {
+  id: string;
+  friend: string;
+  friendId?: string;
+  goal: number;
+  prize: string;
+  type?: ChallengeType;
+  days?: number;
+  status?: 'pending' | 'accepted' | 'rejected';
+  startedAt?: string | null;
+  opponentScore?: number;
+};
 
 export type State = {
   name: string;
@@ -268,7 +280,7 @@ export const useStore = () => {
 
 export const habitsFor = (habits: Habit[], d: Date) => {
   const k = dateKey(d);
-  return habits.filter((h) => h.days.includes(d.getDay()) && (!h.endDate || k <= h.endDate));
+  return habits.filter((h) => h.days.includes(d.getDay()) && (!h.createdAt || k >= h.createdAt) && (!h.endDate || k <= h.endDate));
 };
 export function dayRatio(habits: Habit[], d: Date) {
   const hs = habitsFor(habits, d);

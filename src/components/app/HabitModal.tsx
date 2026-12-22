@@ -29,7 +29,7 @@ export function HabitModal({ onClose, habit }: { onClose: () => void; habit?: Ha
   const templates = (search ? Object.values(CATEGORIES).flat() : CATEGORIES[category]).filter(h => h[0].toLowerCase().includes(search.toLowerCase()));
   const save = () => {
     if (!validHabit(f.name, f.days, f.goal)) return;
-    const h: Habit = { ...habit, ...f, id: habit?.id ?? crypto.randomUUID(), name: f.name.trim(), time: f.period === 'anytime' ? null : f.time, completions: habit?.completions ?? [] };
+    const h: Habit = { ...habit, ...f, id: habit?.id ?? crypto.randomUUID(), name: f.name.trim(), time: f.period === 'anytime' ? null : f.time, createdAt: habit?.createdAt ?? dateKey(new Date()), completions: habit?.completions ?? [] };
     if (habit) updateHabit(h); else addHabit(h); onClose();
   };
   return <div role="dialog" aria-modal="true" aria-label={habit ? 'Editar hábito' : 'Nuevo hábito'} className="fixed inset-0 z-50 overflow-y-auto overflow-x-clip overscroll-x-none bg-background touch-pan-y animate-in slide-in-from-bottom duration-300"><div className="mx-auto w-full max-w-md overflow-x-clip px-5 pb-12 pt-6">

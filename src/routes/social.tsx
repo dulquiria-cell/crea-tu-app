@@ -1,14 +1,22 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
-import { QrCode, ScanLine, Hand, Handshake, X, Crown, Gift, Copy, Share2, Link2 } from "lucide-react";
+import { QrCode, ScanLine, Hand, Handshake, X, Crown, Gift, Copy, Share2, Link2, UserMinus } from "lucide-react";
 import { toast } from "sonner";
 import { Screen } from "@/components/app/BottomNav";
 import { QrScanner } from "@/components/app/QrScanner";
-import { overallStreak, useStore } from "@/lib/store";
+import { overallStreak, useStore, type Friend, type Wager } from "@/lib/store";
 import { supabase } from "@/integrations/supabase/client";
 import { colorValue } from "@/lib/personalization";
-import { CHALLENGE_MODES, challengeProgress, describeChallenge, type ChallengeType } from "@/lib/challenges";
+import { CHALLENGE_MODES, challengeProgress, computeMyChallengeScore, describeChallenge, type ChallengeType } from "@/lib/challenges";
+import {
+  createSharedChallenge,
+  deleteSharedChallenge,
+  deleteSharedChallengesWithFriend,
+  fetchMyChallenges,
+  isUuid,
+  updateChallengeScore,
+} from "@/lib/shared-challenges";
 import { buildFriendInviteUrl, getLocalFriendId, inviteToFriend, parseFriendInvite } from "@/lib/friend-invite";
 
 export const Route = createFileRoute("/social")({
@@ -40,6 +48,7 @@ function Social() {
   const { friends, wagers, set, habits, name, avatar, avatarBg, user, hydrated } = useStore();
   const [sheet, setSheet] = useState<null | "qr" | "scan" | "wager">(null);
   const [winnerModal, setWinnerModal] = useState<{ winnerName: string; prize: string } | null>(null);
+  const [removeFriendTarget, setRemoveFriendTarget] = useState<Friend | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
   const [pasteLink, setPasteLink] = useState("");
@@ -179,6 +188,75 @@ function Social() {
     };
   }, [hydrated, friends.length, set]);
 
+  const wagersRef = useRef(wagers);
+  wagersRef.current = wagers;
+  const habitsRef = useRef(habits);
+  habitsRef.current = habits;
+
+  // Sincroniza retos compartidos (invitaciones, aceptaciones y puntajes reales desde accepted_at).
+  useEffect(() => {
+    if (!hydrated || !user?.id) return;
+    let active = true;
+    const syncChallenges = async () => {
+      const rows = await fetchMyChallenges(user.id);
+      if (!active || !rows.length) return;
+      const mapped: Wager[] = [];
+      for (const row of rows) {
+        if (row.status === "rejected") continue;
+        const isCreator = row.creator_id === user.id;
+        const friendId = isCreator ? row.opponent_id : row.creator_id;
+        const friendName = isCreator ? row.opponent_name : row.creator_name;
+        const opponentScore = isCreator ? row.opponent_score : row.creator_score;
+        if (row.status === "accepted" && row.accepted_at) {
+          const myLiveScore = computeMyChallengeScore(row.type, row.days, habitsRef.current, row.accepted_at);
+          const storedMine = isCreator ? row.creator_score : row.opponent_score;
+          if (myLiveScore !== storedMine) {
+            void updateChallengeScore(row.id, isCreator, myLiveScore);
+          }
+        }
+        mapped.push({
+          id: row.id,
+          friend: friendName,
+          friendId,
+          type: row.type,
+          days: row.days,
+          goal: row.days,
+          prize: row.prize,
+          status: row.status,
+          startedAt: row.accepted_at,
+          opponentScore,
+        });
+      }
+      const remoteIds = new Set(rows.map((r) => r.id));
+      const localsOnly = wagersRef.current.filter((w) => !remoteIds.has(w.id) && !isUuid(w.id));
+      const next = [...mapped, ...localsOnly];
+      if (JSON.stringify(next) !== JSON.stringify(wagersRef.current)) {
+        set({ wagers: next });
+      }
+    };
+    void syncChallenges();
+    const timer = window.setInterval(() => { void syncChallenges(); }, 15000);
+    window.addEventListener("focus", syncChallenges);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", syncChallenges);
+    };
+  }, [hydrated, user?.id, habits.length, set]);
+
+  const confirmRemoveFriend = async () => {
+    if (!removeFriendTarget) return;
+    const target = removeFriendTarget;
+    setRemoveFriendTarget(null);
+    const nextFriends = friends.filter((f) => f.id !== target.id);
+    const nextWagers = wagers.filter((x) => x.friendId !== target.id && x.friend !== target.name);
+    set({ friends: nextFriends, wagers: nextWagers });
+    if (user?.id && isUuid(target.id)) {
+      await deleteSharedChallengesWithFriend(user.id, target.id);
+    }
+    toast(`Eliminaste a ${target.name} de tu lista de amigos.`);
+  };
+
   const accepted = friends.filter((f) => f.status === "friend");
   const pending = friends.filter((f) => f.status === "pending");
   const respond = (id: string, ok: boolean) => set({ friends: ok ? friends.map((f) => (f.id === id ? { ...f, status: "friend" } : f)) : friends.filter((f) => f.id !== id) });
@@ -219,7 +297,12 @@ function Social() {
             </span>
             <p className="flex-1 font-bold">{f.name}</p>
             <span className="font-display text-lg">🔥 {f.streak}</span>
-            {f.id !== "me" && <button aria-label={`Animar a ${f.name}`} onClick={() => toast(`Enviaste un empujoncito a ${f.name} 💌`)} className="rounded-full bg-accent p-2 text-accent-foreground"><Hand className="h-4 w-4" /></button>}
+            {f.id !== "me" && (
+              <div className="flex items-center gap-1.5">
+                <button aria-label={`Animar a ${f.name}`} onClick={() => toast(`Enviaste un empujoncito a ${f.name} 💌`)} className="rounded-full bg-accent p-2 text-accent-foreground"><Hand className="h-4 w-4" /></button>
+                <button aria-label={`Eliminar a ${f.name}`} onClick={() => setRemoveFriendTarget(f)} className="rounded-full bg-muted p-2 text-muted-foreground hover:text-destructive"><UserMinus className="h-4 w-4" /></button>
+              </div>
+            )}
           </div>
         ))}
       </div>
@@ -252,12 +335,18 @@ function Social() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <p className="truncate font-bold">Tú vs {x.friend}</p>
-                    <span className="truncate text-[11px] font-semibold text-muted-foreground">{describeChallenge(x)}</span>
+                    <span className="truncate text-[11px] font-semibold text-muted-foreground">
+                      {x.status === "pending" ? "Esperando respuesta…" : describeChallenge(x)}
+                    </span>
                   </div>
                 </div>
                 <button
                   aria-label="Eliminar"
-                  onClick={(e) => { e.stopPropagation(); set({ wagers: wagers.filter((y) => y.id !== x.id) }); }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    set({ wagers: wagers.filter((y) => y.id !== x.id) });
+                    if (isUuid(x.id)) void deleteSharedChallenge(x.id);
+                  }}
                 >
                   <X className="h-3.5 w-3.5 text-muted-foreground" />
                 </button>
@@ -377,9 +466,109 @@ function Social() {
                   <div className="flex justify-between text-[11px] font-normal"><span>1 día</span><span>50 días</span></div>
                 </label>
                 <input value={w.prize} onChange={(e) => setW({ ...w, prize: e.target.value })} placeholder="Premio: ej. invita un café" className="w-full rounded-2xl bg-muted p-3 outline-none" />
-                <button disabled={!w.prize.trim() || !w.friend} onClick={() => { set({ wagers: [...wagers, { id: crypto.randomUUID(), friend: w.friend, type: w.type, days: w.days, goal: w.days, prize: w.prize.trim() }] }); setSheet(null); }} className="w-full rounded-3xl bg-primary py-3.5 font-bold text-primary-foreground disabled:opacity-40">Crear reto</button>
+                <button
+                  disabled={!w.prize.trim() || !w.friend}
+                  onClick={async () => {
+                    const targetFriend = accepted.find((f) => f.name === w.friend);
+                    const prize = w.prize.trim();
+                    if (user?.id && targetFriend && isUuid(targetFriend.id)) {
+                      const created = await createSharedChallenge({
+                        creatorId: user.id,
+                        creatorName: name.trim() || "Amigo",
+                        opponentId: targetFriend.id,
+                        opponentName: targetFriend.name,
+                        type: w.type,
+                        days: w.days,
+                        prize,
+                      });
+                      if (created) {
+                        set({
+                          wagers: [
+                            ...wagers,
+                            {
+                              id: created.id,
+                              friend: targetFriend.name,
+                              friendId: targetFriend.id,
+                              type: w.type,
+                              days: w.days,
+                              goal: w.days,
+                              prize,
+                              status: "pending",
+                              startedAt: null,
+                              opponentScore: 0,
+                            },
+                          ],
+                        });
+                        setSheet(null);
+                        toast.success(`Invitación enviada a ${targetFriend.name}. El reto inicia cuando la acepte.`);
+                        return;
+                      }
+                    }
+                    set({
+                      wagers: [
+                        ...wagers,
+                        {
+                          id: crypto.randomUUID(),
+                          friend: w.friend,
+                          friendId: targetFriend?.id,
+                          type: w.type,
+                          days: w.days,
+                          goal: w.days,
+                          prize,
+                          status: "accepted",
+                          startedAt: new Date().toISOString().slice(0, 10),
+                          opponentScore: 0,
+                        },
+                      ],
+                    });
+                    setSheet(null);
+                  }}
+                  className="w-full rounded-3xl bg-primary py-3.5 font-bold text-primary-foreground disabled:opacity-40"
+                >
+                  Enviar invitación de reto
+                </button>
               </div>
             )}
+          </div>
+        </div>
+      )}
+      {removeFriendTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Eliminar amigo"
+          onClick={() => setRemoveFriendTarget(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 p-6 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-3xl bg-background p-6 text-center shadow-xl"
+          >
+            <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-muted text-2xl">
+              {removeFriendTarget.avatar}
+            </span>
+            <h3 className="font-display text-lg">
+              ¿Estás seguro que deseas eliminar a {removeFriendTarget.name}?
+            </h3>
+            <p className="mt-2 text-xs text-muted-foreground">
+              También se eliminarán los retos activos o pendientes con esta persona.
+            </p>
+            <div className="mt-5 grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setRemoveFriendTarget(null)}
+                className="rounded-full bg-muted py-2.5 text-sm font-bold text-foreground"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => { void confirmRemoveFriend(); }}
+                className="rounded-full bg-destructive py-2.5 text-sm font-bold text-destructive-foreground"
+              >
+                Eliminar
+              </button>
+            </div>
           </div>
         </div>
       )}

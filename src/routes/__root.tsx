@@ -17,6 +17,7 @@ import { StoreProvider } from "../lib/store";
 import { initAnalytics, trackPageView } from "../lib/analytics";
 import { BottomNav } from "../components/app/BottomNav";
 import { MoodCheckin } from "../components/app/MoodCheckin";
+import { ChallengeInvitePopup } from "../components/app/ChallengeInvitePopup";
 import { Toaster } from "../components/ui/sonner";
 
 function NotFoundComponent() {
@@ -152,6 +153,7 @@ function RootComponent() {
         <Outlet />
         {!accountPage && <BottomNav />}
         <MoodCheckin />
+        <ChallengeInvitePopup />
         <Toaster position="top-center" />
       </StoreProvider>
     </QueryClientProvider>
