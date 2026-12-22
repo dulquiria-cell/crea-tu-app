@@ -2,7 +2,7 @@ import { dateKey, type Habit } from "./store";
 import { supabase } from "@/integrations/supabase/client";
 
 const NOTIFIED_KEY = "almadiaria-notified-reminders";
-const VAPID_PUBLIC_KEY = (import.meta.env["VITE_VAPID_PUBLIC_KEY"] as string | undefined)?.trim() ?? "";
+const VAPID_PUBLIC_KEY = (import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined)?.trim() || "BEiX9i4BssJ7tbK6mclyHhdBDYlueGXcNyAemL5V0J8VrLMaDxlSMIeEDzUze1BLRWlCWZOS6O1AcWcKCIYVD1I";
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
