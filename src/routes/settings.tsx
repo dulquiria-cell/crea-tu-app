@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
-import { Pencil, Cloud, LogOut, RefreshCw, Sparkles, Plus } from 'lucide-react';
+import { Pencil, Cloud, LogOut, RefreshCw, Sparkles, Plus, Bell } from 'lucide-react';
 import { toast } from 'sonner';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
@@ -10,6 +10,7 @@ import { MoodFace } from '@/components/app/MoodCheckin';
 import { MOODS, dateKey, useStore } from '@/lib/store';
 import { AVATARS, colorValue } from '@/lib/personalization';
 import { COMPANIONS, companionImage, pickEmoji } from '@/lib/companions';
+import { requestNotificationPermission, subscribeToPushDetailed } from '@/lib/notifications';
 export const Route = createFileRoute('/settings')({
   head: () => ({ meta: [{ title: 'Ajustes · AlmaDiaria' }, { name: 'description', content: 'Tu perfil, ánimo, colores y cuenta personal.' }, { property: 'og:title', content: 'Ajustes · AlmaDiaria' }, { property: 'og:description', content: 'Tu perfil, ánimo, colores y cuenta personal.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' }] }), component: Settings,
 });
@@ -17,6 +18,7 @@ const WD = ['D','L','M','M','J','V','S'];
 function Settings() {
   const { name,avatar,avatarBg,moods,quote,dark,accent,background,celebrations,companion,companionName,set,user,signOut,syncStatus,syncError,retrySync,setMood } = useStore();
   const [editQ,setEditQ] = useState(false); const [avatars,setAvatars] = useState(false); const [moodOpen,setMoodOpen] = useState(false); const [customOpen,setCustomOpen] = useState(false);
+  const [pushStatus, setPushStatus] = useState<string>('');
   const nameRef = useRef<HTMLInputElement>(null);
   const week = Array.from({ length:7 },(_,i) => { const d=new Date(); d.setDate(d.getDate()-6+i); return d; });
   return <Screen title="Mi espacio" subtitle="Hecho a tu manera">
@@ -71,6 +73,6 @@ function Settings() {
     <section className="mb-6"><h2 className="mb-3 text-lg">Mi compañero</h2><div className="grid grid-cols-3 gap-2">{COMPANIONS.map(c => <Button key={c.id} variant="ghost" aria-pressed={companion === c.id} onClick={() => set({ companion:c.id })} className={`flex h-16 gap-2 rounded-lg px-2 text-foreground ${companion === c.id ? 'bg-secondary text-secondary-foreground ring-1 ring-primary' : ''}`}><img src={companionImage(c.id, 0)} alt="" width={36} height={36} loading="lazy" className="h-9 w-9 shrink-0 object-contain" /><span className="text-[11px] font-bold">{c.label}</span></Button>)}</div><label className="mt-4 flex items-center justify-between gap-3 text-sm font-semibold">Su nombre<input aria-label="Nombre del compañero" maxLength={24} value={companionName} onChange={e => set({ companionName:e.target.value })} className="min-w-0 flex-1 rounded-xl border bg-card px-3 py-2 text-right outline-none" /></label></section>
     <section className="mb-6"><h2 className="mb-4 text-xl">Mis colores</h2><ColorPicker value={accent} onChange={accent => set({ accent })} /></section>
     <section className="mb-5 border-t pt-5"><h2 className="mb-3 text-lg">Ambiente</h2><div className="grid grid-cols-3 gap-3">{([['garden','Jardín'],['cloud','Nube'],['peach','Durazno'],['rose','Rosas'],['sky','Cielo'],['paper','Papel']] as const).map(([scene,label]) => <Button key={scene} variant="ghost" aria-pressed={background === scene} onClick={() => set({ background:scene })} className={`scene-tile scene-${scene} h-16 rounded-2xl ${background === scene ? 'ring-2 ring-primary' : ''}`}>{label}</Button>)}</div></section>
-    <div className="divide-y border-y"><label className="flex items-center justify-between py-4 font-semibold">🌙 Modo oscuro<Switch checked={dark} onCheckedChange={dark => set({ dark })} /></label><label className="flex items-center justify-between py-4 font-semibold"><span className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-primary" />Celebrar mis avances</span><Switch checked={celebrations} onCheckedChange={celebrations => set({ celebrations })} /></label></div>
+    <div className="divide-y border-y"><label className="flex items-center justify-between py-4 font-semibold">🌙 Modo oscuro<Switch checked={dark} onCheckedChange={dark => set({ dark })} /></label><label className="flex items-center justify-between py-4 font-semibold"><span className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-primary" />Celebrar mis avances</span><Switch checked={celebrations} onCheckedChange={celebrations => set({ celebrations })} /></label><div className="py-4"><div className="flex items-center justify-between gap-3"><span className="flex items-center gap-2 font-semibold"><Bell className="h-4 w-4 text-primary" />Notificaciones en este celular</span><Button type="button" size="sm" variant="secondary" className="rounded-full" onClick={async () => { const perm = await requestNotificationPermission(); if (perm !== 'granted') { setPushStatus(perm === 'denied' ? 'Permiso bloqueado en Ajustes del teléfono.' : 'En iPhone, instala AlmaDiaria en tu pantalla de inicio.'); return; } const res = await subscribeToPushDetailed(user?.id); setPushStatus(res.detail); if (res.ok) toast.success('¡Celular registrado!'); else toast.error(res.detail); }}>Activar</Button></div>{pushStatus && <p className="mt-2 text-xs text-muted-foreground">{pushStatus}</p>}</div></div>
   </Screen>;
 }

@@ -13,11 +13,22 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
   return out;
 }
 
+export type PushSubscribeResult = { ok: boolean; detail: string };
+
 /** Registra este dispositivo para recibir Web Push incluso con la pantalla bloqueada. */
-export async function subscribeToPush(userId?: string | null): Promise<boolean> {
-  if (!userId || !VAPID_PUBLIC_KEY) return false;
-  if (typeof window === "undefined" || !("serviceWorker" in navigator) || !("PushManager" in window)) return false;
-  if (getNotificationPermission() !== "granted") return false;
+export async function subscribeToPushDetailed(userId?: string | null): Promise<PushSubscribeResult> {
+  if (!userId) return { ok: false, detail: "Inicia sesión para recibir notificaciones con pantalla bloqueada." };
+  if (!VAPID_PUBLIC_KEY) return { ok: false, detail: "Falta la llave pública de notificaciones." };
+  if (typeof window === "undefined" || !("Notification" in window)) {
+    return { ok: false, detail: "En iPhone, abre AlmaDiaria desde el ícono de tu pantalla de inicio (no desde Safari)." };
+  }
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+    return { ok: false, detail: "Este navegador no soporta Push. En iPhone debes usar el ícono de pantalla de inicio (iOS 16.4+)." };
+  }
+  const perm = getNotificationPermission();
+  if (perm !== "granted") {
+    return { ok: false, detail: perm === "denied" ? "Permiso bloqueado en los ajustes del navegador/iPhone." : "Falta aceptar el permiso de notificaciones." };
+  }
 
   try {
     const reg = await navigator.serviceWorker.ready;
@@ -32,19 +43,28 @@ export async function subscribeToPush(userId?: string | null): Promise<boolean> 
     const endpoint = json.endpoint;
     const p256dh = json.keys?.["p256dh"];
     const auth = json.keys?.["auth"];
-    if (!endpoint || !p256dh || !auth) return false;
+    if (!endpoint || !p256dh || !auth) return { ok: false, detail: "El teléfono no entregó una suscripción válida." };
 
     const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Mexico_City";
     const { error } = await (supabase.from as unknown as (table: string) => {
-      upsert: (row: Record<string, unknown>, opts: { onConflict: string }) => Promise<{ error: unknown }>;
+      upsert: (row: Record<string, unknown>, opts: { onConflict: string }) => Promise<{ error: { message?: string } | null }>;
     })("push_subscriptions").upsert(
       { user_id: userId, endpoint, p256dh, auth, timezone },
       { onConflict: "endpoint" },
     );
-    return !error;
-  } catch {
-    return false;
+    if (error) {
+      return { ok: false, detail: `No se pudo guardar en Supabase: ${error.message || "error de permiso"}` };
+    }
+    return { ok: true, detail: "Listo: este celular ya quedó registrado para recibir avisos con pantalla bloqueada." };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    return { ok: false, detail: `Error al registrar: ${msg}` };
   }
+}
+
+export async function subscribeToPush(userId?: string | null): Promise<boolean> {
+  const res = await subscribeToPushDetailed(userId);
+  return res.ok;
 }
 
 export type ReminderPermissionState = "granted" | "denied" | "default" | "unsupported";
