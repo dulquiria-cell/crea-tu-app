@@ -1,4 +1,4 @@
-const CACHE = "almadiaria-pwa-v2";
+const CACHE = "almadiaria-pwa-v3";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -21,7 +21,14 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request).catch(() => caches.match("/") || Response.error())
+      fetch(request).catch(async () => {
+        const cached = await caches.match("/");
+        if (cached) return cached;
+        return new Response("Sin conexión. Intenta recargar la página en un momento.", {
+          status: 503,
+          headers: { "Content-Type": "text/plain; charset=utf-8" },
+        });
+      })
     );
   }
 });
